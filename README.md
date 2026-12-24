@@ -8,6 +8,8 @@ The entire sequence is known in advance. A transfer theorem turns static exact s
 
 **Research status.** AI systems did most of the proof development, testing and writing. Independent human verification is pending. This work has not received human peer review. Priority remains unresolved. [Contributions and review](AI.md)
 
+[Code: MIT](LICENSE) · [Paper and documentation: CC BY 4.0](LICENSE-docs) · [License scope](LICENSING.md)
+
 ## Abstract
 
 We study penalized least-squares segmentation with all observations available in advance. We give a transfer theorem from exact static minimization on separated sets of endpoints to relative approximation of every prefix optimum. Its proof uses a summation bound for a determinant interaction between two extensions of a regression interval. The bound permits singular central Gram matrices and noncommuting extensions. A two-stage search with buffering stores parents realizing the reported costs in linear working space for each fixed exponent loss. We construct a randomized semialgebraic search algorithm that yields expected time bounds with precision exponents $45/98$ for weighted linear regression and $2/5$ for equally spaced, equally weighted linear regression, up to arbitrarily small exponent losses and logarithmic factors. We also give fixed-degree bounds and isolate the stronger exact search hypotheses under which the corresponding linear-regression exponents become $4/9$ and $3/8$.
@@ -32,6 +34,8 @@ pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
 The tests compare the recorded output with a fresh run, allowing differences in line endings. The PDF was built with pdfTeX and TeX Live 2023. Fonts and timestamps can change PDF hashes. The checksums identify the supplied version.
 
 ## Related manuscripts
+
+Separately maintained manuscripts are cited by title. Their public availability may differ from that of this preprint.
 
 - *Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression* (Yuki Fujita, 2026). The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here.
 - *Principal angles of interval designs for predetermined queries and causal segmentation* (Yuki Fujita, 2026). The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models.
