@@ -1,0 +1,3500 @@
+\documentclass[11pt]{article}
+
+
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\allowdisplaybreaks
+\emergencystretch=2em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\adj}{adj}
+\DeclareMathOperator{\Res}{Res}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\range}{range}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\Ot}{\widetilde O}
+\newcommand{\Fh}{\widehat F}
+\newcommand{\Id}{\mathrm I}
+\newcommand{\Wg}{\mathsf W_g}
+\newcommand{\Wo}{\mathsf W_1}
+\newcommand{\EqS}{\mathsf E}
+\newcommand{\TT}{\mathcal T}
+\newcommand{\eps}{\varepsilon}
+
+\title{Offline Approximation for Penalized Piecewise Regression\\
+via Exact Geometric Search}
+\hypersetup{pdfauthor={Yuki Fujita},pdftitle={Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search},pdfsubject={Research preprint}}
+\author{Yuki Fujita\\[2pt]\small Independent Researcher\\
+\small\href{https://orcid.org/0009-0006-0581-6828}{ORCID 0009-0006-0581-6828}}
+\date{\small Preprint \(\cdot\) December 2026 \(\cdot\) \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We study penalized least-squares segmentation with all observations
+available in advance. We give a transfer theorem from exact static
+minimization on separated sets of endpoints to relative approximation
+of every prefix optimum. Its proof uses a summation bound for a
+determinant interaction between two extensions of a regression
+interval. The bound permits singular central Gram matrices and
+noncommuting extensions. A two-stage search with buffering stores
+parents realizing the reported costs in linear working space for
+each fixed exponent loss. We construct a randomized semialgebraic
+search algorithm that yields expected time
+bounds with precision exponents \(45/98\) for weighted linear regression
+and \(2/5\) for equally spaced, equally weighted linear regression, up
+to arbitrarily small exponent losses and logarithmic factors. We
+also give fixed-degree bounds and isolate the stronger exact search
+hypotheses under which the corresponding linear-regression exponents
+become \(4/9\) and \(3/8\).
+\end{abstract}
+
+\section{Problem and results}
+
+\subsection{Penalized regression on an ordered sequence}
+
+Let \(n\ge 1\), let \(x_1<\cdots<x_n\) be real numbers, and let
+\(y_t\in\RR\) and \(w_t>0\) be responses and weights. Fix a
+nonnegative integer \(g\). Write
+\[
+ z_t=(1,x_t,\ldots,x_t^g)^\top,
+ \qquad
+ C_{ij}=C(i,j]
+   =\min_{\theta\in\RR^{g+1}}
+       \sum_{i<t\le j}w_t(y_t-z_t^\top\theta)^2
+ \quad (0\le i<j\le n).
+\]
+A segment has its own coefficient vector. There is no continuity
+constraint between consecutive fitted polynomials.
+
+For a penalty \(\lambda>0\) per nonempty segment, the optimal prefix
+values satisfy
+\begin{equation}
+ F_0=0,\qquad
+ F_j=\min_{0\le i<j}\{F_i+\lambda+C_{ij}\}.
+ \label{eq:dp}
+\end{equation}
+The objective is the sum of the residual costs and the penalties.
+In particular, a one-segment solution pays one penalty.
+
+Given \(0<\eps\le 1\), our output consists of \(\Fh_0=0\) and a
+value and a parent for every nonempty prefix. We require
+\begin{equation}
+ \boxed{\begin{aligned}
+  &0\le\pi_j<j,\qquad
+    \Fh_j=\Fh_{\pi_j}+\lambda+C_{\pi_j,j},\\
+  &F_j\le\Fh_j\le(1+\eps)F_j.
+ \end{aligned}}
+ \label{eq:guarantee}
+\end{equation}
+Following the parents from any \(j\) to zero recovers a segmentation
+whose cost is exactly the reported value.
+
+The distinction between a numerical upper bound and a realized cost
+matters here. Some of our searches minimize approximate transition
+costs. The minimizing start for an approximate transition can differ
+from the minimizing start for the true transition. The algorithm
+retains enough information to evaluate the chosen transition at its
+true cost before using it in a later search.
+
+\begin{example}\label{ex:opening}
+Consider equally spaced observations with responses \(0,1,0\), unit
+weights, and linear fits. Each one-point or two-point interval has
+zero residual cost. The best line on the three points is the constant
+\(1/3\), with residual cost \(2/3\). Thus
+\[
+ F_1=F_2=\lambda,\qquad
+ F_3=\min\{\lambda+2/3,2\lambda\}.
+\]
+For \(\lambda=1/2\), either cut after one point or cut after two
+points gives an optimum of \(1\). The two sides of the middle
+observation can each be added at zero cost in isolation. Adding
+both costs \(2/3\). This interaction is the obstruction to treating
+the two endpoints independently.
+\end{example}
+
+Evaluating \eqref{eq:dp} directly takes quadratic time once interval
+costs are available in constant time. We will group transitions into
+rectangles of starts and ends. On rectangles with a sufficiently small
+interaction, two exact searches implement an approximate transfer
+between the endpoints. Our principal counting problem is to control
+the rectangles on which this separation fails.
+
+\subsection{Model and notation}
+
+We use an exact real RAM with addition, subtraction, multiplication,
+division by a nonzero number, and comparisons. Indexing, copying a
+word, and ordinary operations on indices of size polynomial in the
+input length have unit cost. Randomized algorithms use independent
+random bits. A uniform integer from a set of size \(a\) can be
+generated with \(O(\log(2a))\) expected bit operations by rejection
+sampling. Such costs are included in the bounds below.
+
+All dimensions and polynomial degrees in the algorithms are fixed.
+All observations are known before computation starts. Running times
+are worst-case over the input data, with expectation over internal
+randomness where indicated. Randomized searches have zero error and
+terminate almost surely. Space bounds hold for every outcome of the
+random choices.
+
+The notation \(\Ot\) suppresses powers of \(\log(2n)\) only, with
+the relevant ambient input length in place of \(n\) for a standalone
+search problem. We use the following notation for a family of bounds
+valid for every fixed \(\delta>0\):
+\begin{equation}
+ \TT(a,p)=
+ O_\delta\left(
+ n\log^{O_\delta(1)}(2n)
+ \min\{n^{a+\delta},\eps^{-p-\delta}\}
+ \right).
+ \label{eq:T}
+\end{equation}
+Constants may also depend on the fixed dimension or degree.
+An arbitrarily small positive exponent loss is always explicit in
+\(\TT\). A subscript on \(\Ot\) allows the constants and the
+logarithmic exponent to depend on that parameter. Linear space
+for searches with loss \(\xi\) allows a constant depending on
+\(\xi\). In the resulting \(\TT\) bounds we write the working
+space as \(O_\delta(n)\).
+
+\subsection{The search interface and the transfer theorem}
+
+For two nonempty sets of cut positions \(I,J\) with
+\(\max I<\min J\), and arbitrary real offsets \(p_i\), consider the
+static problem of computing
+\begin{equation}
+ M_j=\min_{i\in I}\{p_i+C_{ij}\},
+ \qquad j\in J,
+ \label{eq:static}
+\end{equation}
+together with one minimizing \(i\) for each \(j\). An empty start set
+returns a flag indicating that there is no candidate.
+
+A \emph{sparse endpoint search} is charged according to
+\(r=|I|+|J|\), independently of the number of observations between
+specified endpoints, apart from logarithmic factors. A \emph{dense
+search} on a consecutive input sequence is charged according to the
+length of that sequence, even if only some of its cut positions are
+requested. Both interfaces allow arbitrary offsets.
+
+For a randomized search, we require zero error and the stated
+expected time bound conditional on the entire history immediately
+preceding each call, including any shared preprocessing.
+A bound for every fixed input suffices with deterministic
+preprocessing and fresh independent randomness in each call.
+The preprocessing must also obey the time and space bounds
+specified for the application. These conditions allow the
+offsets of later calls to depend on earlier choices between tied
+minimizers. A fixed-query expectation over shared randomized
+preprocessing alone does not imply the conditional bound.
+
+\begin{theorem}[Transfer from sparse endpoint search]
+\label{thm:transfer}
+Suppose the original observation sequence admits preprocessing in
+\(\Ot(n)\) time and \(O(n)\) words, after which every separated
+choice of its cut positions and every choice of real offsets admit
+a solution of \eqref{eq:static}, including witnesses, in
+\(\Ot(r^\alpha)\) time and \(O(r)\) additional words, where
+\(r=|I|+|J|\) and \(1<\alpha<2\). Then
+\eqref{eq:guarantee} can be achieved in \(O(n)\) words and
+\begin{equation}
+ \Ot\left(n\min\{n^{\alpha-1},\eps^{-p(\alpha)}\}\right)
+ \label{eq:transfer}
+\end{equation}
+time, where
+\begin{equation}
+ p(\alpha)=
+ \begin{cases}
+ \displaystyle\frac{2(\alpha-1)}{3\alpha-2},
+     &1<\alpha\le 5/3,\\[6pt]
+ \displaystyle\frac{(\alpha-1)(3-\alpha)}{2},
+     &5/3\le\alpha<2.
+ \end{cases}
+ \label{eq:palpha}
+\end{equation}
+Suppose instead that for every fixed \(\xi>0\) the preprocessing
+uses \(\Ot_\xi(n)\) time and \(O_\xi(n)\) words, and the search
+uses \(\Ot_\xi(r^{\alpha+\xi})\) time and \(O_\xi(r)\) additional
+words. Then for every fixed \(\delta>0\) the resulting time bound
+is \(\TT(\alpha-1,p(\alpha))\), with \(O_\delta(n)\) working
+words. Both versions hold in expectation under the conditional
+expectation requirement above.
+\end{theorem}
+
+The theorem applies to the polynomial losses just defined and to the
+fixed-dimensional quadratic losses specified in
+Section~\ref{sec:quadratics}. A common preprocessing cost \(P(n)\)
+in place of the stated near-linear bound adds \(P(n)\) to the
+time bound, provided the space bound is retained and the search
+guarantees hold after this preprocessing throughout the trials of
+Section~\ref{sec:precision}.
+
+\subsection{Bounds obtained without regression search hypotheses}
+
+We construct a search algorithm for fixed-complexity semialgebraic
+relations in Section~\ref{sec:geometry}. Its dependence on the two
+input sizes separately will be important for equally spaced data.
+
+\begin{theorem}[Offline bounds from the constructed search]
+\label{thm:unconditional}
+The following expected time bounds hold on the stated RAM, with
+\(O_\delta(n)\) working words and output \eqref{eq:guarantee}.
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Regression model & \(a\) in \(\TT(a,p)\) & \(p\) in \(\TT(a,p)\)\\
+\midrule
+Positive weights, linear
+ & \(5/7\) & \(45/98\)\\
+Equally spaced, equal weights, linear
+ & \(3/5\) & \(2/5\)\\
+Positive weights, fixed \(g\ge 2\)
+ & \(\displaystyle 1-\frac{2}{3g+4}\)
+ & \(\displaystyle\frac12-\frac{2}{(3g+4)^2}\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+No specialized exact regression search bound is assumed in these
+statements.
+\end{theorem}
+
+\subsection{Conditional improvements}
+
+Here are the two external search hypotheses used in the stronger
+bounds. They concern static search with arbitrary real offsets,
+including the ability to restrict the requested starts and ends.
+
+\begin{description}
+\item[\(\Wg\).]
+For a positive-weight, strictly ordered degree-\(g\) input of length
+\(r\), a dense separated search takes
+\(\Ot_\xi(r^{2-1/(g+2)+\xi})\) time and \(O_\xi(r)\) words for every
+fixed \(\xi>0\).
+\item[\(\EqS\).]
+For a consecutive equally spaced, equally weighted linear-regression
+input of length \(r\), a dense separated search takes
+\(\Ot_\xi(r^{3/2+\xi})\) time and \(O_\xi(r)\) words for every fixed
+\(\xi>0\).
+\end{description}
+
+The cost of building any search structure local to a call is included
+in its time bound. A randomized implementation must satisfy the
+conditional expectation and zero-error requirements above.
+We initially take the interfaces to include minimizers.
+Section~\ref{sec:witness} discusses value-only interfaces.
+
+\begin{theorem}[Conditional offline bounds]\label{thm:conditional}
+Under the indicated hypotheses the following bounds hold, with
+\(O_\delta(n)\) working words and output \eqref{eq:guarantee}.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Regression model & \(a\) & \(p\) & Hypotheses\\
+\midrule
+Positive weights, linear
+ & \(2/3\) & \(4/9\) & \(\Wo\)\\
+Equally spaced, equal weights, linear
+ & \(1/2\) & \(2/5\) & \(\EqS,\Wo\)\\
+Equally spaced, equal weights, linear
+ & \(1/2\) & \(3/8\) & \(\EqS\)\\
+Positive weights, fixed \(g\ge 2\)
+ & \(\displaystyle 1-\frac{1}{g+2}\)
+ & \(\displaystyle\frac12-\frac{1}{2(g+2)^2}\)
+ & \(\Wg\)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The time bound in each row is \(\TT(a,p)\). The third row uses
+randomized geometric search and is an expected bound. The other rows
+inherit the time guarantee of the searches and witness recovery used
+there. In particular, the first, second, and fourth rows allow
+deterministic bounds when the required searches and witness
+procedures are deterministic. For the first and fourth rows a
+deterministic value-only implementation of \(\Wg\) suffices, by
+Lemmas~\ref{lem:compression} and~\ref{lem:witness}. The second row
+also requires deterministic witness recovery for the dense
+regular-grid calls to obtain a deterministic bound.
+\end{theorem}
+
+Neither \(\Wg\) nor \(\EqS\) is proved here. In particular, the
+hypothesis \(\EqS\) makes no assertion about a sparse selection of
+endpoints with a long intervening sequence.
+
+\subsection{Comparison and theorem map}
+
+Related work on least-squares piecewise polynomial regression
+includes Lokshtanov, Suri, and Xue~\cite{esa}.
+Miller, Peng, Schwartz, and Tsourakakis~\cite{monge} study
+approximate dynamic programming using halfspace queries and
+multiscale Monge decomposition. Here we analyze the dependence on
+precision for the realized prefix guarantee \eqref{eq:guarantee},
+including positive weights. The local approximation uses the
+Gram matrices of two interval extensions and a response-dependent
+cost variation. The stronger static search bounds are separate
+hypotheses in Theorem~\ref{thm:conditional}.
+
+For background on the fine-grained complexity of one-dimensional
+dynamic programming see K\"{u}nnemann, Paturi, and
+Schneider~\cite{lws}. Even a matrix of constant-regression
+interval costs can have unbounded rank. For example, with a
+single unit response in the common interior of unit-weight
+intervals and all other responses zero, the costs are
+\(1-1/(j-i)\). On \(m\) distinct starts and \(m\) distinct
+separated ends the reciprocal term is a nonsingular Cauchy
+matrix. Indeed, a linear combination of the functions
+\(1/(x-i)\) vanishing at all \(m\) ends has a numerator of
+degree at most \(m-1\) over the common denominator. The numerator
+must vanish identically, and evaluation at each start after
+clearing denominators gives zero for its coefficient.
+Subtracting this matrix from the all-ones matrix leaves rank at
+least \(m-1\). Our geometric search uses polynomial comparisons
+of sufficient statistics.
+
+The proof is organized as follows.
+Section~\ref{sec:statistics} establishes the regression and search
+interfaces. Sections~\ref{sec:interaction} and~\ref{sec:sum} prove
+the four-corner inequality and the matrix summation theorem.
+Sections~\ref{sec:count} and~\ref{sec:transferproof} prove
+Theorem~\ref{thm:transfer}. Section~\ref{sec:geometry} constructs
+the geometric search, and Section~\ref{sec:application} applies it
+to regression. Section~\ref{sec:regular} proves both equally spaced
+refinements. Section~\ref{sec:precision} gives the common
+implementation and exponent-loss argument.
+Sections~\ref{sec:tests} and~\ref{sec:quadratics} give examples,
+limitations of some alternative estimates, and the scope of the
+quadratic extension.
+
+\section{Sufficient statistics, compression, and witnesses}
+\label{sec:statistics}
+
+\subsection{Interval evaluation}
+
+For an observation interval \(S\), put
+\[
+ G_S=\sum_{t\in S}w_tz_tz_t^\top,\qquad
+ v_S=\sum_{t\in S}w_ty_tz_t,\qquad
+ Y_S=\sum_{t\in S}w_ty_t^2.
+\]
+We use zero statistics for the empty interval. The normal equations
+\(G_S\theta=v_S\) have a solution. Indeed, if \(u\in\ker G_S\),
+then each \(z_t^\top u=0\) on \(S\), so \(u^\top v_S=0\).
+For any solution,
+\begin{equation}
+ C_S=Y_S-v_S^\top\theta.
+ \label{eq:cost}
+\end{equation}
+This formula follows by completing the square in the fitted
+objective. It remains valid when the solution is nonunique.
+
+Prefix statistics give all interval statistics by subtraction.
+With fixed dimension, Gaussian elimination with pivot tests suffices
+to compute \eqref{eq:cost} in constant time. Preprocessing takes
+linear time and words. We will use
+\begin{equation}
+ 0\le C_S\le Y_S,\qquad C_S\le C_{S'}\quad(S\subseteq S').
+ \label{eq:monotone}
+\end{equation}
+The first upper bound follows by using the zero polynomial, and
+the second by minimizing sums of nonnegative losses.
+
+\subsection{Preserving selected endpoints with positive weights}
+
+\begin{lemma}[Endpoint compression]\label{lem:compression}
+For fixed \(g\), linear preprocessing time and space suffice to
+construct, on request, a positive-weight sequence of \(O_g(r)\)
+observations that preserves the costs between all pairs of \(r\)
+specified cut positions. The construction takes
+\(O_g(r\log(2n))\) time and \(O_g(r)\) additional words.
+The explanatory variables remain strictly ordered.
+\end{lemma}
+
+\begin{proof}
+For a single observation use the vector
+\[
+ a_t=(1,x_t,\ldots,x_t^{2g},
+          y_t,x_ty_t,\ldots,x_t^gy_t,y_t^2)
+       \in\RR^{D_0},\qquad D_0=3g+3.
+\]
+The sum of \(w_ta_t\) over an interval determines
+\(G_S,v_S,Y_S\). For \(g=0\) the vector is \((1,y_t,y_t^2)\).
+
+Given a positive combination of more than \(D_0\) such vectors,
+find a nonzero dependence \(\sum_t h_ta_t=0\).
+Its coefficients sum to zero because the first coordinate is one.
+Hence there are coefficients of both signs. For the current
+positive weights \(b_t\), set
+\[
+ \gamma=\min_{h_t>0}\frac{b_t}{h_t},
+ \qquad b'_t=b_t-\gamma h_t.
+\]
+All \(b'_t\) are nonnegative, at least one is zero, and the vector
+sum is unchanged. Remove the zero terms. Iteration leaves at most
+\(D_0\) terms and preserves a positive total weight for every
+nonempty interval.
+
+Build a binary interval tree on the observations. At each node store
+a representation with at most \(D_0\) terms. Merging two children
+starts with at most \(2D_0\) terms and requires constant work for
+fixed \(g\). The tree takes linear construction time and space.
+
+Sort the requested cuts as \(k_1<\cdots<k_r\). For each gap
+\((k_u,k_{u+1}]\), merge the representations of its
+\(O(\log(2n))\) canonical tree intervals, reducing the support after
+each merge. Order the remaining observations by their original
+indices. Concatenate the resulting lists, identifying each
+requested cut with its new boundary position. The individual
+gaps are nonempty, and their representatives are drawn from the
+respective original gaps. All selected cuts therefore remain
+distinct and ordered. Additivity of the statistics and
+\eqref{eq:cost} prove cost preservation.
+\end{proof}
+
+Consequently, \(\Wg\) supplies a sparse endpoint search of the
+same exponent. The new weights need not be equal, and the
+retained explanatory variables need not be equally spaced. This
+prevents the same argument from establishing a sparse version of
+\(\EqS\).
+
+If a dense interface requires offsets at additional potential starts,
+let \(Y\) be the total weighted response square sum of its input.
+When \(I\ne\varnothing\), assign every unwanted start the offset
+\[
+ 1+\max_{i\in I}p_i+Y.
+\]
+By \eqref{eq:monotone} no unwanted start can win at a requested
+end. This also handles negative offsets. We skip calls with an
+empty start set.
+
+\subsection{Obtaining minimizing indices from values}
+\label{sec:witness}
+
+\begin{lemma}\label{lem:witness}
+A value-only sparse endpoint search of exponent \(\alpha>1\)
+admits minimizer recovery with a polylogarithmic time factor and
+linear additional space. For a dense input of length \(r\), let
+\(V(r)\) bound the time of each value-only search with restricted
+starts. With \(a=|I|\ge1\) and \(b=|J|\ge1\), zero-error randomized
+minimizer recovery takes expected time
+\[
+ O\bigl((V(r)+r)\log^2(2a)\log(2b)\bigr)
+\]
+and \(O(r)\) words beyond the value-search workspace.
+The conditional expectation requirement applies to randomized
+value searches.
+\end{lemma}
+
+\begin{proof}
+For the sparse statement, split the starts into two nearly equal
+sets and compute values for both sets at every current end. Assign
+each end to a side giving the smaller value, resolving ties
+arbitrarily. Recurse on the nonempty assignments. When one start
+remains, that start is a minimizer for every assigned end.
+
+At a fixed recursion depth the start sets are disjoint, and each end
+is in just one subproblem. Even accounting for both calls per
+split, the sum of the input sizes is \(O(r)\). The sum of their
+\(\alpha\)-th powers is \(O(r^\alpha)\). There are logarithmically
+many depths. Partitioning the assignment arrays in place and
+releasing search workspace before recursion gives linear space.
+This procedure itself requires no randomization.
+
+For dense search, the interval spanned by a subset of the starts
+and the assigned ends may stay large. Use the following isolation
+argument instead. Write \(a=|I|\) and \(b=|J|\), and first compute
+the original minimum values \(M_j\). Label the starts by distinct
+integers from \(0\) to \(a-1\). In one round, for each
+\(k=0,\ldots,\lceil\log_2 a\rceil\), form a subset by retaining
+each start independently with probability \(2^{-k}\).
+For this subset and each bit position, restrict to the retained
+labels having that bit equal to one and run the value search.
+Empty restrictions give no candidate.
+
+Suppose end \(j\) has \(d\) optimal starts. For \(d\ge2\) choose
+\(k=\lceil\log_2 d\rceil\). With \(p=2^{-k}\), the probability that
+exactly one optimum survives is
+\[
+ dp(1-p)^{d-1}\ge\frac1{2e}.
+\]
+Indeed \(dp>1/2\), \(p\le1/d\), and
+\((1-1/d)^{d-1}\ge e^{-1}\). For \(d=1\) the choice \(k=0\)
+succeeds certainly. When there is a unique surviving optimum, the
+bits for which the restricted minimum equals \(M_j\) give its
+label. In every case verify membership of the decoded label in the
+specified starts and test its true value against \(M_j\). We accept
+only a verified minimizer. The case \(a=1\) is immediate.
+
+Use new independent randomness in each round. If \(L\) is the
+number of rounds needed for all ends, then
+\[
+ \Pr[L>h]\le\min\{1,b(1-1/(2e))^h\}.
+\]
+Thus \(\EE L=O(\log(2b))\). Each round uses
+\(O(\log^2(2a))\) value searches. Generating the subsets by
+independent bits, forming the restrictions, and decoding and
+checking the labels take \(O(r\log^2(2a))\) additional work per
+round. Conditional on reaching a round, its value searches have
+the stated time bound in expectation. Summing over the rounds
+gives the claimed expected time. Arrays of partial labels and
+values can be reused from one subset to the next, as can the
+workspace of the dense search.
+\end{proof}
+
+In particular, a dense value-only implementation of \(\EqS\)
+suffices for an expected-time conclusion. We do not infer a
+deterministic recovery bound of the same exponent from that
+interface alone.
+
+\section{A determinant interaction and a four-corner inequality}
+\label{sec:interaction}
+
+For this section and the next, let the design dimension be a fixed
+integer \(d\ge1\). The design vectors can be arbitrary. The
+polynomial case has \(d=g+1\).
+
+Let \(A,E\) be nonempty blocks of consecutive cut positions, and
+write
+\[
+ a=\min A,\quad b=\max A,\quad
+ c=\min E,\quad e=\max E,\qquad b<c.
+\]
+The rectangle \(A\times E\) consists of the transitions from \(A\)
+to \(E\). Use the intervals
+\[
+ M=(b,c],\qquad I_L=(a,b],\qquad I_R=(c,e].
+\]
+The central and outer costs and their difference are
+\[
+ C_M=C_{bc},\qquad C_O=C_{ae},\qquad
+ \Delta C=C_O-C_M.
+\]
+
+\subsection{Definition with a common ridge}
+
+For \(\tau>0\), put
+\[
+ H_\tau(i,j)=\log\det(G_{(i,j]}+\tau\Id).
+\]
+Define
+\begin{align}
+ \mu_\tau(A,E)
+  &=H_\tau(a,c)+H_\tau(b,e)
+     -H_\tau(b,c)-H_\tau(a,e),\label{eq:mu}\\
+ q_\tau(A,E)&=1-\exp(-\mu_\tau(A,E)),\qquad
+ q(A,E)=\lim_{\tau\downarrow0}q_\tau(A,E).
+ \label{eq:q}
+\end{align}
+The following facts justify the definition.
+
+\begin{lemma}\label{lem:det}
+The limit in \eqref{eq:q} exists and belongs to \([0,1]\).
+For fixed dimension \(q\) is computable in constant time with
+arithmetic and comparisons. It is nondecreasing under rectangle
+inclusion. If \(q(A,E)\le1/2\), then any family of subrectangles
+with pairwise disjoint interiors in the endpoint plane satisfies
+\begin{equation}
+ \sum_{R\text{ in the family}}q(R)
+ \le -\log(1-q(A,E))\le 2q(A,E).
+ \label{eq:desc}
+\end{equation}
+Here each rectangle is identified with the closed real rectangle
+spanned by its extreme cut positions.
+\end{lemma}
+
+\begin{proof}
+Let
+\[
+ G=G_M+\tau\Id,\qquad U=G_{I_L},\qquad V=G_{I_R}.
+\]
+The definition gives
+\begin{equation}
+ 1-q_\tau=
+ \frac{\det G\det(G+U+V)}
+      {\det(G+U)\det(G+V)}.
+ \label{eq:ratio}
+\end{equation}
+Form
+\[
+ U'=G^{-1/2}UG^{-1/2},\qquad
+ V'=G^{-1/2}VG^{-1/2},
+\]
+\[
+ X=\Id-(\Id+U')^{-1},\qquad
+ Y=\Id-(\Id+V')^{-1}.
+\]
+Preserving the order of the factors gives
+\begin{align*}
+ (\Id+U')(\Id-XY)(\Id+V')
+ &= (\Id+U')(\Id+V')-U'V'\\
+ &= \Id+U'+V'.
+\end{align*}
+Consequently
+\begin{equation}
+ 1-q_\tau=\det(\Id-XY).
+ \label{eq:xy}
+\end{equation}
+Both \(X\) and \(Y\) are positive semidefinite contractions with
+eigenvalues strictly below one. The eigenvalues of \(XY\) coincide
+with those of \(X^{1/2}YX^{1/2}\), by the equality of the
+characteristic polynomials of square products in opposite orders.
+They lie in \([0,1)\). Hence \(0\le q_\tau<1\) and
+\(\mu_\tau\ge0\).
+
+The numerator and denominator in \eqref{eq:ratio} are polynomials
+of bounded degree in \(\tau\). Their lowest nonzero coefficients
+and corresponding degrees determine the limit of the quotient.
+Boundedness excludes a pole. Expanding the two determinant products
+in fixed dimension requires only a constant number of arithmetic
+operations and comparisons.
+
+For fixed \(\tau\), the alternating sum \eqref{eq:mu} is additive
+under subdivisions along shared coordinate boundaries. A
+subdivision using all the boundaries in any finite family refines
+each rectangle into elementary cells. Every such cell inside
+\(A\times E\) still has separated endpoints and nonnegative
+\(\mu_\tau\). Degenerate cells have zero alternating sum.
+Thus the sum of \(\mu_\tau\) over subrectangles with disjoint
+interiors is at most the parent value. This also applies when
+adjacent integer blocks leave a gap between their extreme cut
+positions. The cells in the gap have nonnegative contributions.
+
+Inclusion monotonicity follows first for \(\mu_\tau\), then for
+\(q_\tau\), and finally for \(q\). For \eqref{eq:desc} use
+\(q_\tau\le\mu_\tau\), sum at a common positive \(\tau\), and pass
+to the limit. The parent limit of \(\mu_\tau\) is finite when
+\(q\le 1/2\), and \(-\log(1-q)\le2q\) in this range.
+\end{proof}
+
+The common ridge in \eqref{eq:mu} is important. Assigning separate
+pseudodeterminants to singular intervals would require a new
+argument for additivity and nonnegativity. In our normalization
+the determinant ratio in \eqref{eq:ratio} is \(1-q_\tau\), and
+the corresponding logarithmic quantity is
+\[
+ \mu_\tau=-\log(1-q_\tau).
+\]
+For background on log-determinant inequalities and information
+quantities see Lami, Hirche, Adesso, and Winter~\cite{logdet}.
+We use only the determinant identities proved above.
+
+\subsection{The cost of adding two sides}
+
+\begin{lemma}[Four-corner inequality]\label{lem:corner}
+For every \(i\in A\) and \(j\in E\),
+\begin{equation}
+ \left|C_{ij}-C_{ic}-C_{bj}+C_M\right|
+ \le \sqrt{q(A,E)}\,\bigl(C_{ij}-C_M\bigr).
+ \label{eq:corner}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Add the penalty \(\tau\|\theta\|^2\) to the central objective and
+use this same penalty once in each of the four interval objectives.
+For the proof, absorb the square roots of the weights into the
+design rows and responses. Let \(\theta_M\) minimize the regularized
+central objective and let \(G=G_M+\tau\Id\).
+
+Take the actual extensions \((i,b]\) and \((c,j]\) with design
+matrices \(H_L,H_R\) and residual vectors \(u,v\) at \(\theta_M\).
+After subtracting the central minimum, the increase from adding
+both sides is
+\[
+ \min_h\left\{
+ h^\top Gh+\|u-H_Lh\|^2+\|v-H_Rh\|^2
+ \right\}.
+\]
+Set
+\[
+ H=\begin{pmatrix}H_L\\H_R\end{pmatrix},
+ \qquad
+ e_0=\begin{pmatrix}u\\v\end{pmatrix},
+ \qquad
+ D_0=\Id+HG^{-1}H^\top.
+\]
+Elimination gives the joint increase \(e_0^\top D_0^{-1}e_0\).
+Indeed, the minimizing displacement is
+\((G+H^\top H)^{-1}H^\top e_0\), and
+\[
+ \Id-H(G+H^\top H)^{-1}H^\top
+     =(\Id+HG^{-1}H^\top)^{-1}
+\]
+by multiplication.
+
+Write
+\[
+ D_0=\begin{pmatrix}A_0&T\\T^\top&B_0\end{pmatrix},
+ \quad
+ P=\diag(A_0,B_0),\quad z=P^{-1/2}e_0,
+ \quad
+ D_1=P^{-1/2}D_0P^{-1/2}
+       =\begin{pmatrix}\Id&S\\ S^\top&\Id\end{pmatrix}.
+\]
+The sum of the two separate increases is \(z^\top z\). The joint
+increase is \(z^\top D_1^{-1}z\). With \(w=D_1^{-1/2}z\), the
+latter equals \(\|w\|^2\), and their difference is
+\(w^\top(\Id-D_1)w\). Its absolute value is at most
+\(\|S\|_2\|w\|^2\), since the eigenvalues of \(D_1\) are
+\(1\pm\rho_k\) and possibly additional ones, where the \(\rho_k\)
+are the singular values of \(S\).
+
+The determinant identity
+\(\det(\Id+AB)=\det(\Id+BA)\) gives
+\[
+ \det D_1=
+ \frac{\det G\det(G+H_L^\top H_L+H_R^\top H_R)}
+      {\det(G+H_L^\top H_L)\det(G+H_R^\top H_R)}
+ =\prod_k(1-\rho_k^2).
+\]
+The determinant quotient is \(1-q_{\tau,\mathrm{sub}}\) for the
+subrectangle with extreme endpoints \(i,b,c,j\). Since
+\(D_1\) is positive definite,
+\[
+ \|S\|_2^2\le1-\prod_k(1-\rho_k^2)
+            =q_{\tau,\mathrm{sub}}\le q_\tau(A,E).
+\]
+An empty extension gives a zero difference directly.
+
+Each regularized interval minimum converges to the unregularized
+minimum as \(\tau\downarrow0\). The latter is a lower bound, and
+using any unregularized minimizer in the regularized objective
+gives a converging upper bound. Passing to the limit proves
+\eqref{eq:corner}.
+\end{proof}
+
+For Example~\ref{ex:opening}, take \(A=\{0,1\}\) and
+\(E=\{2,3\}\). The central Gram matrix has rank one. Each single
+extension gives full rank, so \eqref{eq:ratio} gives \(q=1\).
+Both sides of \eqref{eq:corner} are \(2/3\) at \(i=0,j=3\).
+This equality illustrates the need to include singular central
+intervals in the interaction estimate.
+
+\section{Summing the square roots of the interactions}
+\label{sec:sum}
+
+\begin{theorem}[Matrix summation]\label{thm:sum}
+Let \(m_0\) nonempty, pairwise disjoint blocks of consecutive cut
+positions be given in their natural order. They can have different
+lengths and can be separated by gaps. At any boundary dividing
+the block list into a left part and a right part,
+\begin{equation}
+ \sum_{\substack{A\text{ on the left}\\ E\text{ on the right}}}
+          \sqrt{q(A,E)}
+ \le 4(\sqrt2+1)d^2m_0.
+ \label{eq:crosssum}
+\end{equation}
+In particular,
+\begin{equation}
+ \sum_{A<E}\sqrt{q(A,E)}=O_d(m_0\log(2m_0)).
+ \label{eq:allsum}
+\end{equation}
+These statements hold for arbitrary positive semidefinite
+observation Gram matrices of dimension \(d\).
+\end{theorem}
+
+We prove a local inequality and then telescope it across the
+boundary.
+
+\subsection{A potential for two positive definite matrices}
+
+For \(L,R\succ0\), put
+\[
+ M_0=L+R,\qquad Z=M_0^{-1/2}LM_0^{-1/2},\qquad
+ \Phi(L,R)=\tr\sqrt Z-\tr\sqrt{\Id-Z}.
+\]
+In particular, \(|\Phi|\le d\). Given \(U,V\succeq0\), define
+\begin{align*}
+ X&=\Id-(\Id+M_0^{-1/2}UM_0^{-1/2})^{-1},\\
+ Y&=\Id-(\Id+M_0^{-1/2}VM_0^{-1/2})^{-1},\\
+ A_1&=\Phi(L+U,R)-\Phi(L,R),\\
+ B_1&=\Phi(L,R)-\Phi(L,R+V).
+\end{align*}
+Use \(q_0=1-\det(\Id-XY)\) in this local calculation.
+
+\begin{lemma}\label{lem:potential}
+The increments \(A_1,B_1\) are nonnegative and
+\begin{equation}
+ \sqrt{q_0}\le 2(\sqrt2+1)d(A_1+B_1).
+ \label{eq:potential}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The eigenvalues of \(XY\) lie in \([0,1)\), so
+\(q_0\le\tr(XY)\). Choose an orthonormal eigenbasis of \(Z\).
+Let \(z_k,x_k,y_k\) be the diagonal entries in this basis of
+\(Z,X,Y\), respectively. Positive semidefiniteness implies
+\[
+ |X_{kl}|\le\sqrt{x_kx_l},\qquad
+ |Y_{kl}|\le\sqrt{y_ky_l}.
+\]
+Consequently
+\begin{equation}
+ \tr(XY)\le
+ \left(\sum_{k=1}^d\sqrt{x_ky_k}\right)^2.
+ \label{eq:trace}
+\end{equation}
+This estimate does not require \(X\) or \(Y\) to be diagonal in
+the chosen basis.
+
+We next express the spectra after an addition in terms of the
+original normalization. Write \(U'=M_0^{-1/2}UM_0^{-1/2}\).
+The eigenvalues of the normalized right matrix after the left
+addition are the generalized eigenvalues of
+\((R,M_0+U)\). Conjugating both members of this pair by
+\(M_0^{-1/2}\) shows that they are the eigenvalues of
+\[
+ (\Id+U')^{-1/2}(\Id-Z)(\Id+U')^{-1/2}.
+\]
+The products \(DD^\top\) and \(D^\top D\) have the same
+eigenvalues. Applying this fact here gives the alternative matrix
+\[
+ (\Id-Z)^{1/2}(\Id-X)(\Id-Z)^{1/2}.
+\]
+The normalized left and right matrices sum to the identity.
+Taking complements gives a matrix isospectral to the normalized
+left matrix after the left addition,
+\begin{equation}
+ Z_+=Z+(\Id-Z)^{1/2}X(\Id-Z)^{1/2}.
+ \label{eq:zplus}
+\end{equation}
+Applying the same product argument to \((L,M_0+V)\) gives the
+corresponding matrix after the right addition,
+\begin{equation}
+ Z_-=Z^{1/2}(\Id-Y)Z^{1/2}.
+ \label{eq:zminus}
+\end{equation}
+In particular,
+\[
+ 0\preceq Z_-\preceq Z\preceq Z_+\preceq\Id.
+\]
+
+The square root preserves the positive semidefinite order.
+For completeness, the spectral theorem and the scalar integral
+obtained by substituting \(t=\lambda u^2\) give
+\[
+ \sqrt H=\frac1\pi\int_0^\infty
+ t^{-1/2}H(H+t\Id)^{-1}\,dt
+ \qquad(H\succeq0).
+\]
+For \(t>0\), the integrand without its scalar factor is
+\(\Id-t(H+t\Id)^{-1}\), which preserves order by the order reversal
+of inversion on positive definite matrices. The latter follows
+by conjugating a comparison to one with the identity and taking
+reciprocal eigenvalues. This proves the asserted monotonicity.
+
+It follows from \eqref{eq:zplus} and \eqref{eq:zminus} that
+\(A_1,B_1\ge0\), and more specifically
+\[
+ A_1\ge\tr(\sqrt{Z_+}-\sqrt Z),\qquad
+ B_1\ge\tr(\sqrt Z-\sqrt{Z_-}).
+\]
+For \(D\succeq0\) and a unit vector \(e_k\),
+\(\tr D\ge\|De_k\|\). The reverse triangle inequality now yields,
+for every \(k\),
+\begin{align}
+ A_1&\ge\sqrt{z_k+(1-z_k)x_k}-\sqrt{z_k},
+ \label{eq:direction1}\\
+ B_1&\ge\sqrt{z_k}(1-\sqrt{1-y_k}).
+ \label{eq:direction2}
+\end{align}
+
+Fix \(k\) and omit its subscript. Suppose first that \(z\le1/2\).
+Rationalizing \eqref{eq:direction1} gives
+\[
+ A_1\ge\frac{x/2}{\sqrt{z+x}+\sqrt z}.
+\]
+If \(x\ge z\), this is at least
+\(\sqrt{x}/(2(\sqrt2+1))\), which is at least
+\(\sqrt{xy}/(2(\sqrt2+1))\). If \(x<z\), we have
+\[
+ A_1\ge\frac{x}{2(\sqrt2+1)\sqrt z},\qquad
+ B_1\ge\frac{\sqrt z\,y}{2}.
+\]
+The arithmetic-geometric mean inequality gives
+\(A_1+B_1\ge\sqrt{xy}/(2(\sqrt2+1))\) in this case as well.
+
+For \(z>1/2\), interchange \(L,R\) and \(U,V\).
+The normalized matrix is then \(\Id-Z\), the diagonal entries
+\(x,y\) are interchanged, and the two increments are interchanged
+because \(\Phi(R,L)=-\Phi(L,R)\). The preceding bound still
+applies. Summing the resulting directional bounds and using
+\eqref{eq:trace} proves \eqref{eq:potential}.
+\end{proof}
+
+\subsection{Telescoping across a boundary}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sum}]
+Fix \(\tau>0\) and a cut position \(r\) between the left and right
+block lists, allowing \(r\) to be the last cut of the left list.
+For each pair \(A,E\) use
+\[
+ L=G_{(b,r]}+\tfrac{\tau}{2}\Id,\qquad
+ R=G_{(r,c]}+\tfrac{\tau}{2}\Id,\qquad
+ U=G_{(a,b]},\qquad V=G_{(c,e]}.
+\]
+Then \(M_0=G_{(b,c]}+\tau\Id\), and \(q_0\) in
+Lemma~\ref{lem:potential} equals \(q_\tau(A,E)\).
+
+Fix a right block \(E\) and move the left block away from the
+boundary. The next matrix \(L\) is at least the preceding \(L+U\)
+in positive semidefinite order. Any gap between consecutive blocks
+adds a positive semidefinite matrix. Since \(\Phi\) is nondecreasing
+under left additions, the increments \(A_1\) telescope with
+\[
+ \sum_{A\text{ on the left}} A_1(A,E)\le2d.
+\]
+For fixed \(A\), move \(E\) away from the boundary. Monotonicity
+under right additions gives
+\[
+ \sum_{E\text{ on the right}} B_1(A,E)\le2d.
+\]
+Summing \eqref{eq:potential} therefore bounds the cross-boundary
+sum by \(4(\sqrt2+1)d^2m_0\), uniformly in \(\tau\). The sum is
+finite, so passing to \(\tau\downarrow0\) gives
+\eqref{eq:crosssum}.
+
+Finally, divide the ordered block list into two parts differing in
+size by at most one and recurse. Each pair is counted at the unique
+division separating its two blocks. The sum of the list sizes at
+each recursion depth is at most \(m_0\). This proves
+\eqref{eq:allsum}.
+\end{proof}
+
+\subsection{The logarithm in the all-pairs bound}
+
+For unit weights and equally spaced linear regression with \(x_t=t\),
+the Gram determinant for \(h\) consecutive observations is
+\begin{equation}
+ f(h)=\frac{h^2(h^2-1)}{12}.
+ \label{eq:f}
+\end{equation}
+Indeed it is \(h\) times the sum of the squared deviations of the
+\(h\) explanatory variables from their mean.
+
+Take \(m_0\) consecutive blocks of two cut positions each.
+When the block indices differ by \(k\ge1\), the central length is
+\(2k-1\), and the two extensions each have length one. Thus
+\[
+ q=1-\frac{f(2k-1)f(2k+1)}{f(2k)^2}=\frac1{k^2}.
+\]
+For \(k=1\), the zero central determinant gives the same result
+by \eqref{eq:ratio}. The all-pairs sum is
+\[
+ \sum_{k=1}^{m_0-1}\frac{m_0-k}{k}
+ =\Theta(m_0\log m_0).
+\]
+This proves sharpness of the order in \eqref{eq:allsum} for that
+summation problem. It gives no running time lower bound for
+segmentation.
+
+\section{Relative separation and counting across scales}
+\label{sec:count}
+
+Set
+\begin{equation}
+ \eta=\frac{\eps}{2+\eps},\qquad K=\eta^{-1/2}.
+ \label{eq:eta}
+\end{equation}
+Then
+\[
+ \frac{1+\eta}{1-\eta}=1+\eps,\qquad
+ K=\Theta(\eps^{-1/2}).
+\]
+Choose a power of two \(N\) with \(n+1\le N<2(n+1)\). Append
+observations so that the cut positions are \(0,\ldots,N-1\).
+The added observations may have zero responses and positive
+weights, with the design order extended, preserving equal spacing
+and equal weights when required. For \(n=1\) we have \(N=2\)
+and no padding is needed. Every original prefix optimum remains
+unchanged.
+
+Padding is used for the grid, the rectangle tests, and their
+analysis only. At a transfer or a rectangle, skip the work below
+it if its end block contains no original cut. Otherwise restrict
+every search and update to original cut positions. In a retained
+rectangle \(b<c\le n\), so every start and both representative
+cuts \(b,c\) are original. The outer endpoint \(e\) may still
+belong to the padding for purposes of the tests. Dense searches
+use only the original span of their requested cuts.
+In the counting bounds a partially retained block may be charged
+at its full size. All the upper bounds on the padded grid remain
+valid under these restrictions.
+
+In the algorithmic estimates below, \(X\lesssim Y\) allows
+\(X=O(Y\log^c(2N))\) for a fixed constant \(c\). When there is an
+additional exponent loss it will be displayed separately.
+
+\subsection{A response-dependent test}
+
+For a rectangle with the notation of Section~\ref{sec:interaction},
+define
+\[
+ W_{ij}=\lambda+C_{ij},\qquad
+ S_{ij}=\lambda+C_{ic}-C_M+C_{bj}.
+\]
+The first expression is the true edge cost. The second separates
+the two variable endpoints.
+
+\begin{definition}
+A rectangle is \emph{good} if
+\begin{equation}
+ \sqrt q\,\Delta C\le\eta(\lambda+C_O).
+ \label{eq:good}
+\end{equation}
+For such a rectangle put \(U_{ij}=S_{ij}/(1-\eta)\).
+\end{definition}
+
+\begin{lemma}\label{lem:relative}
+On every good rectangle,
+\begin{equation}
+ W_{ij}\le U_{ij}\le(1+\eps)W_{ij}
+ \quad(i\in A,\ j\in E).
+ \label{eq:edge}
+\end{equation}
+In particular, \(\sqrt q\le\eta\) implies goodness for all responses.
+\end{lemma}
+
+\begin{proof}
+By \eqref{eq:monotone}, \(t=C_{ij}-C_M\) satisfies
+\(0\le t\le\Delta C\). From Lemma~\ref{lem:corner},
+\[
+ \frac{|S_{ij}-W_{ij}|}{W_{ij}}
+ \le\sqrt q\,\frac{t}{\lambda+C_M+t}
+ \le\sqrt q\,\frac{\Delta C}{\lambda+C_O}.
+\]
+The last inequality uses monotonicity in \(t\), since
+\(\lambda+C_M>0\). The assumption gives a bound of \(\eta\).
+Division by \(1-\eta\) and \eqref{eq:eta} prove
+\eqref{eq:edge}. The final assertion uses
+\(\Delta C\le\lambda+C_O\).
+\end{proof}
+
+The implementation tests the squared inequality
+\begin{equation}
+ q(\Delta C)^2\le\eta^2(\lambda+C_O)^2.
+ \label{eq:squared}
+\end{equation}
+The inclusion of the outer cost in the denominator will also
+control the number of failed tests when the central cost is zero.
+
+\subsection{Capping the cost variation}
+
+Each single observation can be fitted with zero residual. Thus
+\(F_j\le j\lambda<N\lambda\) on the padded input. We may discard
+a rectangle whenever
+\begin{equation}
+ C_M>N\lambda.
+ \label{eq:discard}
+\end{equation}
+No edge in it can attain the true optimum of its end.
+
+For the analysis define
+\[
+ L(i,j)=
+ \log\frac{\min\{\lambda+C_{ij},\,2(N+1)\lambda\}}{\lambda},
+ \qquad
+ \Delta L=L(a,e)-L(b,c).
+\]
+Partition the cut positions into aligned blocks of a fixed dyadic
+size \(s\). For this grid,
+\begin{equation}
+ \sum_{A<E}\Delta L
+    =O\left(\frac Ns\log(2N)\right).
+ \label{eq:logsum}
+\end{equation}
+Indeed, decompose each summand as
+\[
+ [L(a,e)-L(a,c)]+[L(a,c)-L(b,c)].
+\]
+For fixed \(A\), the first differences telescope with intervening
+nonnegative gaps as \(E\) moves to the right. For fixed \(E\), the
+second differences telescope as \(A\) moves to the left.
+Both variations are bounded by \(\log(2(N+1))\) per fixed block.
+
+\begin{lemma}[Small-interaction failures]\label{lem:fail}
+For any \(u>0\), the number of rectangles on the side-\(s\) grid
+that survive \eqref{eq:discard}, fail \eqref{eq:good}, and have
+\(\sqrt q\le u\), is
+\begin{equation}
+ O\left(\frac Ns\log(2N)\frac{u}{\eta}\right).
+ \label{eq:fail}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+When \(u\le\eta\) the family is empty. Otherwise failure implies
+\[
+ \frac{\lambda+C_M}{\lambda+C_O}
+ <1-\frac{\eta}{u}.
+\]
+If the outer value is below the cap in \(L\), we get
+\(\Delta L>-\log(1-\eta/u)\ge\eta/u\). If it is at or above the
+cap, then \(C_M\le N\lambda\) gives
+\(\Delta L\ge\log 2\). In both cases,
+\(\Delta L\ge(\log 2)\eta/u\). Apply \eqref{eq:logsum}.
+\end{proof}
+
+\subsection{The time recursion and the rectangle tree}
+
+Recursively bisect the ordered cut positions. A time node consists
+of \(m\) consecutive cut positions, aligned to a multiple of \(m\).
+For \(m>1\) the algorithm proceeds in the following order.
+\begin{enumerate}
+\item Solve the left half.
+\item Transfer all relevant candidates from the left half to the
+right half.
+\item Solve the right half.
+\end{enumerate}
+Initialize the tentative value at cut zero to zero and all other
+values to a flag for no candidate. At a leaf the tentative value
+is final. Incoming candidates from earlier transfers are retained
+throughout this recursion.
+
+Choose a dyadic integer \(B\) with \(1\le B\le N\).
+In a time node with \(m\le B\), perform a single exact separated
+search between its halves. For a node with \(m>B\), start a
+rectangle tree at the product of its two halves. A rectangle in
+this tree has equal side sizes \(s\), measured in cut positions.
+Use the following rules in order.
+\begin{enumerate}
+\item If \eqref{eq:discard} holds, discard the rectangle.
+\item If \(s=B\) and \(q>1/2\), process the rectangle by exact
+search.
+\item If \eqref{eq:good} holds, generate a record for the rectangle.
+\item Otherwise bisect both sides and visit the four child
+rectangles.
+\end{enumerate}
+At \(s=1\) we have \(\Delta C=0\), so the recursion terminates.
+A record consists of the block identities and their constant-size
+data. Its later use is specified in Section~\ref{sec:transferproof}.
+
+Every ordered pair \(i<j\) belongs to the transfer at the unique
+lowest common ancestor of its two cut positions in the time
+recursion. Within that transfer, the subdivision assigns the pair
+to exactly one terminal rectangle. In particular, no aligned
+rectangle at any fixed scale appears twice in the union of all
+the rectangle trees.
+
+\subsection{Counts of subdivisions and records}
+
+Let \(N_s\) be the total number of side-\(s\) rectangles that are
+subdivided, summed over the time nodes. Write
+\[
+ R_s=\frac{sN_s}{N}.
+\]
+By Theorem~\ref{thm:sum} the number of grid rectangles with
+\(\sqrt q>u\) is \(\lesssim N/(su)\). Together with
+Lemma~\ref{lem:fail}, this gives
+\[
+ R_s\lesssim \frac1u+\frac u\eta.
+\]
+Taking \(u=\sqrt\eta\) yields
+\begin{equation}
+ R_s\lesssim K.
+ \label{eq:coarse}
+\end{equation}
+
+If \(s<B\), every reached rectangle is contained in a side-\(B\)
+rectangle with \(q\le1/2\). At a fixed scale the interiors of its
+descendants are disjoint. Lemma~\ref{lem:det} and
+Theorem~\ref{thm:sum} therefore give
+\begin{align}
+ \sum_{\text{reached side-}s\text{ rectangles}}q
+ &\le 2\sum_{\substack{\text{side-}B\text{ rectangles}\\q\le1/2}}q
+ \notag\\
+ &\le 2\sum_{\text{side-}B\text{ rectangles}}\sqrt q
+ \lesssim N/B.
+ \label{eq:qmass}
+\end{align}
+The number of reached rectangles with \(\sqrt q>u\) is now at
+most \(\lesssim N/(Bu^2)\). Using Lemma~\ref{lem:fail} again gives
+\[
+ R_s\lesssim \frac{s}{Bu^2}+\frac u\eta.
+\]
+With \(u=(\eta s/B)^{1/3}\), and also using \eqref{eq:coarse}, we
+obtain
+\begin{equation}
+ R_s\lesssim
+ \min\{K,K^{4/3}(s/B)^{1/3}\}
+ \qquad(s<B).
+ \label{eq:fine}
+\end{equation}
+The direct implication \(\sqrt q\le\eta\) in
+Lemma~\ref{lem:relative} and \eqref{eq:qmass} also give
+\(R_s\lesssim K^4s/B\).
+
+Let \(T_s\) denote the number of approximate records generated at
+side \(s\) over all time nodes, and set
+\(\overline R_s=sT_s/N\). A record either is the root of its
+rectangle tree or is a child of a subdivided rectangle. Thus
+\[
+ T_s\le {\bf1}_{s\ge B}\frac{N}{2s}+4N_{2s},
+\]
+where a nonexistent scale has zero count. Equations
+\eqref{eq:coarse} and \eqref{eq:fine} yield
+\begin{equation}
+ \overline R_s\lesssim
+ \begin{cases}
+ K,&s\ge B,\\
+ \min\{K,K^{4/3}(s/B)^{1/3}\},&s<B.
+ \end{cases}
+ \label{eq:recordcount}
+\end{equation}
+For \(s=B/2\) the coarse parent bound suffices up to a constant
+factor. Indeed, the expression on the fine side at this scale is
+\(K\min\{1,(K/2)^{1/3}\}\), and \(K\ge\sqrt3\).
+
+There are \(\lesssim N/B\) side-\(B\) exact terminals, by
+\eqref{eq:allsum} and \(q>1/2\). With the search hypothesis of
+Theorem~\ref{thm:transfer}, their total cost is
+\(\Ot(NB^{\alpha-1})\). The exact transfers of time nodes of
+length at most \(B\) cost at most
+\[
+ \Ot\left(\sum_{\substack{2\le m\le B\\m\text{ dyadic}}}
+                (N/m)m^\alpha\right)
+ =\Ot(NB^{\alpha-1}).
+\]
+We account for all these exact operations separately from the
+approximate records.
+
+\section{Two-stage transfer, buffering, and exponents}
+\label{sec:transferproof}
+
+\subsection{Using the exact search twice}
+
+Consider a fixed time node after its left half has been solved.
+Take any collection of its good rectangles at a common scale.
+All the \(\Fh_i\) on the left are final.
+
+Group the records by their start blocks \(A\). For a fixed \(A\),
+perform static minimization with the starts \(i\in A\) and one end
+\(c=\min E\) per record. Compute
+\begin{equation}
+ P_{A,E}=
+ \min_{i\in A}\{(1-\eta)\Fh_i+\lambda+C_{ic}\}-C_M.
+ \label{eq:stageone}
+\end{equation}
+Store a minimizing original start \(i_{A,E}\) with the result.
+The ends \(c\) in this call are distinct.
+
+Regroup these records by their end blocks \(E\). For a fixed \(E\),
+use the distinct starts \(b=\max A\), with offset \(P_{A,E}\)
+for each start, and compute
+\begin{equation}
+ Q_j=\min_{A}\{P_{A,E}+C_{bj}\},\qquad j\in E,\quad j\le n.
+ \label{eq:stagetwo}
+\end{equation}
+Both stages have separated start and end sets, since the whole
+collection belongs to a single time transfer.
+
+Expanding the two minima gives
+\begin{equation}
+ \frac{Q_j}{1-\eta}
+ =\min_{\substack{A\times E\text{ in the collection}\\i\in A}}
+       \{\Fh_i+U_{ij}\}.
+ \label{eq:proxy}
+\end{equation}
+Here \(U_{ij}\) uses the particular record containing \((i,j)\).
+The second-stage winner identifies a record and hence the
+original start \(k=i_{A,E}\) stored in the first stage.
+The candidate actually passed to the dynamic program is
+\begin{equation}
+ \Fh_k+\lambda+C_{kj},
+ \label{eq:realize}
+\end{equation}
+with parent \(k\).
+
+\begin{lemma}[Witness guarantee]\label{lem:realize}
+For each edge \((i,j)\) in the collection, the realized update for
+its end is at most \(\Fh_i+(1+\eps)W_{ij}\). The same guarantee
+holds for the minimum of the updates if the records are partitioned
+into arbitrary collections and each collection is processed
+separately.
+\end{lemma}
+
+\begin{proof}
+Let \(k\) be the winner of \eqref{eq:proxy} for the collection
+containing \((i,j)\). Lemma~\ref{lem:relative} gives
+\begin{equation}
+ \Fh_k+W_{kj}
+ \le\Fh_k+U_{kj}
+ \le\Fh_i+U_{ij}
+ \le\Fh_i+(1+\eps)W_{ij}.
+ \label{eq:realizedbound}
+\end{equation}
+Keeping the least realized update among collections preserves this
+bound for every edge.
+\end{proof}
+
+\begin{proposition}\label{prop:dp}
+The time recursion, using exact transfers and the realized updates
+above, satisfies \eqref{eq:guarantee}.
+\end{proposition}
+
+\begin{proof}
+All incoming transfers to cut \(j\) from earlier cuts have finished
+when its leaf is reached. By construction each candidate comes
+from a finalized start and uses its true edge cost. Induction on
+the cut index proves that each finite candidate is the cost of an
+actual segmentation.
+
+Take any true optimal parent \(i^*\) for \(j\). Its edge cannot have
+been discarded by \eqref{eq:discard}. It occurs in an exact
+transfer or in a collection to which
+Lemma~\ref{lem:realize} applies. Therefore, using induction again,
+\[
+ \Fh_j
+ \le\Fh_{i^*}+(1+\eps)W_{i^*j}
+ \le(1+\eps)(F_{i^*}+W_{i^*j})
+ =(1+\eps)F_j.
+\]
+This argument also proves that a finite candidate exists. Feasibility
+gives the lower bound and retaining the winning index gives the
+parent equality. The approximation factor is applied to each new
+edge in the comparison with the optimum, so it does not grow with
+the number of segments.
+\end{proof}
+
+\subsection{Generating records in one traversal}
+
+We next bound the work within one time node in a way that permits
+many records and linear space.
+
+\begin{lemma}[Buffered transfer]\label{lem:buffer}
+Suppose a length-\(m\) time node produces \(T\) good records of
+side \(s\). For every integer \(1\le\ell\le s\), the work charged
+to that scale for record generation, grouping, the two searches,
+witness recovery, and true-cost updates is
+\begin{equation}
+ \Ot\left(m\ell^{\alpha-1}+sT\ell^{\alpha-2}\right).
+ \label{eq:buffer}
+\end{equation}
+With the \(O(r)\)-space search of Theorem~\ref{thm:transfer},
+the total extra space for all scales of this time node is
+\(O(m)\) words. With an \(O_\xi(r)\)-space search the corresponding
+bound is \(O_\xi(m)\). Exact terminal searches have a separate
+charge.
+\end{lemma}
+
+\begin{proof}
+Visit the rectangle tree depth first. At each subdivision, first
+visit the child containing both inner endpoints \(b,c\) of the
+parent. It has the same central interval and the same least end
+\(c\). Hence it survives both the cost cutoff and the restriction
+to original ends whenever the parent survives them. Following
+these children from any subdivided rectangle must eventually
+reach an approximate or an exact terminal.
+
+Between consecutive nondiscarded terminals, the traversal can
+ascend through at most the depth of the tree, checking at most
+three other children per level. Once it encounters a surviving
+child, the inner-endpoint rule leads to the next nondiscarded
+terminal in at most the tree depth. Thus the generation work
+between successive such terminals is \(O(\log(2m))\).
+Charge it to the next terminal. Charge work on the way to an exact
+terminal to the exact part of the algorithm. Initial and final
+traversal overhead, including a root discarded immediately, fits
+in the basic time-node cost.
+
+Set \(D_m=1+\log_2m\). Maintain a separate buffer for each scale,
+of capacity
+\[
+ H_m=\max\{1,\lfloor m/D_m\rfloor\}.
+\]
+Store each good record in the buffer for its scale. Whenever a
+buffer becomes full, process it and release its contents immediately.
+At traversal completion, process each remaining nonempty buffer
+once. The sum of capacities is \(O(m)\).
+
+Consider one buffer with \(t\) records at scale \(s\).
+Sort it by start block. For a fixed start block \(A\) let \(r_A\)
+be its number of records. Then
+\[
+ \sum_A r_A=t,\qquad
+ \#\{A:r_A>0\}\le m/(2s).
+\]
+Partition the \(s\) starts and the \(r_A\) representative ends
+into groups of size at most \(\ell\). Run a search for each pair
+of groups. For each representative end take the minimum over its
+start groups and retain one winning start. The first-stage cost is
+bounded by
+\begin{align*}
+ &\Ot\left(\sum_{A:r_A>0}
+  \left\lceil\frac{s}{\ell}\right\rceil
+  \left\lceil\frac{r_A}{\ell}\right\rceil
+                      \ell^\alpha\right)\\
+ &\hspace{1cm}=
+ \Ot\left(m\ell^{\alpha-1}+st\ell^{\alpha-2}\right).
+\end{align*}
+Here \(\lceil s/\ell\rceil\le2s/\ell\) and
+\(\lceil r_A/\ell\rceil\le1+r_A/\ell\).
+Regrouping by end block gives the same bound for the second
+stage, now combining the minimizing records over groups of
+representative starts. Each second-stage winner points to a
+first-stage witness. Compression, when needed, costs
+\(O(\ell\log(2N))\) per group pair by
+Lemma~\ref{lem:compression} and is absorbed by the search bound.
+
+The number of processed buffers at this scale is
+\(O(1+D_mT/m)\). Summing their costs gives
+\[
+ \Ot\left(m\ell^{\alpha-1}
+      +D_mT\ell^{\alpha-1}+sT\ell^{\alpha-2}\right).
+\]
+Since \(\ell\le s\),
+\(T\ell^{\alpha-1}\le sT\ell^{\alpha-2}\). This proves
+\eqref{eq:buffer}. The inequality
+\(s\ell^{\alpha-2}\ge\ell^{\alpha-1}\ge1\) also covers the
+per-record traversal charge, comparison sorting, and bookkeeping.
+
+The buffer array uses \(O(m)\) words. Sorting a single buffer,
+storing its partial answers, and the current search of size
+\(O(\ell)\) fit in an additional \(O(m)\) words. The traversal stack
+uses \(O(\log(2m))\) words.
+\end{proof}
+
+Transfer workspace is allocated after finishing the left half of
+a time node and released before entering the right half. No
+ancestor needs to keep its buffers during a child transfer.
+Together with the prefix statistics, the optional compression
+tree, the output arrays, and the recursion stacks, this gives
+\(O(N)\) working words for the pure search bound and \(O_\xi(N)\)
+words when the search workspace is \(O_\xi(r)\).
+
+\subsection{Optimizing the search sizes}
+
+We first analyze exact search exponents with only polylogarithmic
+factors. Choose
+\[
+ \ell_s=\min\{s,B\}.
+\]
+At any fixed depth of the time recursion, the node lengths sum to
+at most \(N\). There are logarithmically many depths and scales.
+Adding the exact charges and applying Lemma~\ref{lem:buffer},
+the running time divided by \(N\) is bounded, in our
+\(\lesssim\) notation, by
+\begin{equation}
+ B^{\alpha-1}+
+       \max_s\overline R_s\ell_s^{\alpha-2}.
+ \label{eq:perobs}
+\end{equation}
+For \(s\ge B\) the second term at scale \(s\) is at most
+\(\lesssim KB^{\alpha-2}\). For \(s<B\), use
+\eqref{eq:recordcount} to obtain
+\begin{equation}
+ \overline R_s s^{\alpha-2}
+ \lesssim
+ \min\{Ks^{\alpha-2},
+           K^{4/3}B^{-1/3}s^{\alpha-5/3}\}.
+ \label{eq:twoterms}
+\end{equation}
+
+Suppose \(1<\alpha\le5/3\). The second expression in
+\eqref{eq:twoterms} is nonincreasing in \(s\), so the fine-scale
+cost is at most \(\lesssim K^{4/3}B^{-1/3}\).
+The choice
+\begin{equation}
+ B_*=K^{4/(3\alpha-2)}
+ \label{eq:Bsmall}
+\end{equation}
+balances this with \(B^{\alpha-1}\). Since \(B_*\ge K\), the
+coarse term is absorbed as well. The resulting precision factor is
+\[
+ K^{4(\alpha-1)/(3\alpha-2)}
+ =\Theta_\alpha(\eps^{-2(\alpha-1)/(3\alpha-2)}).
+\]
+
+For \(5/3\le\alpha<2\), the first expression in
+\eqref{eq:twoterms} is nonincreasing and the second is
+nondecreasing. They coincide at \(s=B/K\). Their minimum is
+bounded by the value there,
+\(K^{3-\alpha}B^{\alpha-2}\), which also bounds the coarse term.
+Balancing gives
+\begin{equation}
+ B_*=K^{3-\alpha},\qquad
+ B_*^{\alpha-1}
+ =\Theta_\alpha(\eps^{-(\alpha-1)(3-\alpha)/2}).
+ \label{eq:Blarge}
+\end{equation}
+The two choices agree at \(\alpha=5/3\).
+
+An exact solution of the dynamic program is another candidate.
+Use the time recursion with one exact search at every internal
+node. Its time is
+\(\Ot(\sum_m (N/m)m^\alpha)=\Ot(N^\alpha)\),
+and its space is linear. Section~\ref{sec:precision} proves that
+the better bound can be attained with arithmetic and comparisons
+and treats the small losses in the search exponent. This completes
+the main estimates for Theorem~\ref{thm:transfer}.
+
+In particular, Lemma~\ref{lem:compression} and \(\Wo\) give
+\[
+ \alpha=5/3,\qquad B_*=K^{4/3},\qquad p(\alpha)=4/9.
+\]
+For \(g\ge2\), the hypothesis \(\Wg\) gives
+\begin{equation}
+ \alpha=2-\frac1{g+2},\qquad
+ p(\alpha)=\frac12-\frac1{2(g+2)^2}.
+ \label{eq:conditionalg}
+\end{equation}
+These are the weighted rows of Theorem~\ref{thm:conditional}.
+
+\section{Rectangular search for semialgebraic relations}
+\label{sec:geometry}
+
+A semialgebraic relation of fixed complexity is a Boolean
+combination of a fixed number of polynomial sign conditions of
+bounded degree in a fixed number of coordinates. The relation is
+fixed independently of the input sizes. Its fixed real coefficients
+are available on the RAM.
+
+\begin{theorem}[Rectangular reporting and minimization]
+\label{thm:geom}
+Let \(D\ge1\) be fixed and let
+\(\mathcal R\subseteq\RR^D\times\RR^D\) be a fixed-complexity
+semialgebraic relation. Given two lists of \(a,b\) points, let \(k\)
+be the number of pairs satisfying \(\mathcal R\), counting input
+identities. For any fixed \(\xi>0\), all these pairs can be
+reported sequentially in expected time
+\begin{equation}
+ O_\xi\left((a+b)^\xi
+          \bigl((ab)^{D/(D+1)}+a+b\bigr)+k\right)
+ \label{eq:report}
+\end{equation}
+and \(O_\xi(a+b)\) working words.
+
+Suppose \(f_i(j)\) is exactly evaluable in constant time and the
+comparison
+\begin{equation}
+ f_i(j)<T_j
+ \label{eq:threshold}
+\end{equation}
+is equivalent to \((u_i,v_j)\in\mathcal R\) for every choice of
+the thresholds, where
+\[
+ u_i=\phi(i),\qquad v_j=\psi(j,T_j).
+\]
+Each vector has at most \(D\) coordinates, including the threshold
+information on the end side. The maps must be computable in
+constant time from the corresponding local data and, for
+\(\psi\), the threshold \(T_j\). In particular, \(u_i\) is
+independent of \(j\) and \(T_j\). Then the minimum and one
+minimizer for each \(j\) can be computed in expected time
+\begin{equation}
+ O_\xi\left((a+b)^\xi
+          \bigl((ab)^{D/(D+1)}+a+b\bigr)\right)
+ \label{eq:geommin}
+\end{equation}
+and \(O_\xi(a+b)\) working words.
+\end{theorem}
+
+Empty lists are handled directly, with a no-candidate flag for
+each end when there are no starts. All constants in this section
+may depend on the fixed relation.
+
+For background on incidence problems see Chan and
+Zheng~\cite{hopcroft}. Polynomial partitioning and its use in
+range searching are developed in work including
+\cite{guthkatz,matpat,agarwal}. We give the component estimates,
+algebraic decisions, sampling argument, and recursion needed for
+\eqref{eq:report}. The proof accounts separately for the two
+input sizes, sequential output, and the space used by the
+recursive lists. We then derive \eqref{eq:geommin} by a sampling
+reduction that retains a witness for every column.
+
+\subsection{Two polynomial component bounds}
+
+The first estimate below is a component bound of
+Milnor--Thom type. For background on topological bounds for
+real varieties see Milnor~\cite{milnor}. We prove both estimates
+with constants independent of the partition parameter.
+
+\begin{lemma}\label{lem:components}
+For a nonzero polynomial \(H\) of degree at most \(r\) in \(D\)
+variables, the number of connected components of \(\{H\ne0\}\)
+is \(O_D((r+1)^D)\). If \(f\) is another nonzero polynomial of
+degree at most a fixed \(t\), the number of those components meeting
+\(\{f=0\}\) is
+\begin{equation}
+ O_{D,t}((r+1)^{D-1}).
+ \label{eq:crossing}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Choose any finite number of distinct components of \(\{H\ne0\}\),
+one point in each, and an open ball of radius \(R\) centered at zero
+containing all the chosen points. Consider
+\[
+ P(x)=(R^2-\|x\|^2)H(x)^2.
+\]
+This polynomial is positive at the chosen points and zero on the
+boundary of each chosen component intersected with the open ball.
+Choose an odd integer \(M>\deg P\) with \(M=O(r+1)\). For a small
+enough \(\gamma>0\),
+\[
+ P_\gamma(x)=P(x)-\gamma\sum_{i=1}^D x_i^{M+1}
+\]
+is positive at every chosen point and nonpositive on those
+boundaries. On the compact closure of each intersection it attains
+a positive maximum in the interior. This produces distinct real
+solutions of the critical equations
+\[
+ \gamma(M+1)x_i^M=\partial_iP(x),\qquad 1\le i\le D.
+\]
+Their right sides have total degree less than \(M\).
+Modulo the ideal generated by these equations, every substitution
+for a factor \(x_i^M\) decreases total degree. The quotient algebra
+is therefore spanned by the \(M^D\) monomials having each exponent
+less than \(M\). Evaluation at any finite set of distinct real
+solutions gives linearly independent linear functionals on this
+quotient. To see independence, for each solution take a product of
+linear polynomials separating it from the other solutions and
+normalize its value there to one. There can be at most \(M^D\)
+chosen points. This proves the first assertion.
+
+For the second assertion, \(D=1\) follows from the bound \(t\) on
+the distinct real roots of \(f\), and a nonzero constant \(f\)
+needs no argument. For \(D\ge2\) and nonconstant \(f\), make a
+linear change of coordinates for the proof so that, writing
+\(x=(y,z)\), the leading coefficient of \(f\) in \(z\) is a
+nonzero constant. Choose the last axis at a point where the
+highest degree homogeneous part of \(f\) does not vanish.
+
+There are finitely many components \(\Omega\) to consider by the
+first assertion. In each one meeting \(f=0\), choose a zero and a
+short vertical segment from it on which a nonzero value of \(f\)
+is attained, with the entire segment in \(\Omega\). This is
+possible since the vertical polynomial is nonconstant. Choose
+\(c_0>0\) sufficiently small for each such segment to have
+endpoint values strictly bracketing one of \(c_0,-c_0\).
+By openness and continuity this bracketing persists after
+sufficiently small changes of the base point \(y\), with the
+segment still in \(\Omega\).
+
+For \(c=c_0\) and \(c=-c_0\) consider
+\[
+ R_c(y)=\Res_z(f(y,z)-c,\ H(y,z)\partial_z f(y,z)).
+\]
+We can also require that both resultants be nonzero polynomials.
+Indeed, in the polynomial ring over the field \(\RR(y)\) the
+polynomials \(f-c\) for distinct constants \(c\) are pairwise
+coprime. Only finitely many can share a factor with the fixed
+nonzero polynomial \(H\partial_z f\). The determinant formula for
+the resultant gives \(\deg R_c=O_t(r+1)\), since the degree of
+\(f\) is fixed.
+
+Over each connected component of \(\{R_c\ne0\}\), the real roots
+of \(f(y,z)=c\) are simple and have a fixed count. They vary as
+at most \(t\) continuous ordered root functions. Locally this
+follows from isolation of simple roots and continuity of polynomial
+roots, with the constant leading coefficient preventing roots from
+escaping to infinity locally. Ordering joins the local functions
+on the whole component. Each root graph avoids \(H=0\) and is
+connected, hence belongs to one component of \(\{H\ne0\}\).
+In each of our chosen components the bracketing permits a base
+point with \(R_c(y)\ne0\), because a nonzero polynomial cannot
+vanish on an open set. Thus every chosen component is accounted
+for by one of these graphs. Applying the first assertion in
+dimension \(D-1\) and allowing both signs of \(c\) proves
+\eqref{eq:crossing}.
+\end{proof}
+
+\subsection{Fixed-size algebraic decisions}
+
+The reporting algorithm must distinguish connected components even
+when the same signs occur on different components. We use
+cylindrical algebraic decomposition and quantifier elimination
+as in the framework of Collins~\cite{collins}. We give a
+fixed-format argument for the particular component decisions
+needed here. The degree in the following lemma will be fixed
+before the algorithm runs.
+
+\begin{lemma}\label{lem:cad}
+For fixed dimension, degree bounds, and number of polynomials, the
+following decisions reduce to a fixed number of arithmetic
+operations and comparisons on the coefficients and given points.
+\begin{enumerate}
+\item For a nonzero \(H\), label the component of \(\{H\ne0\}\)
+containing a given point of that set, using consistent labels for
+all points.
+\item For a specified component, decide whether it meets
+\(\{f=0\}\) for another given polynomial \(f\) of bounded degree.
+\end{enumerate}
+The decision procedures may be prepared once for the fixed
+format. They do not require a numerical root operation on the
+input.
+\end{lemma}
+
+\begin{proof}
+We give the fixed-format real algebraic decomposition argument,
+including the reason the resulting decisions are polynomial sign
+tests.
+
+Treat all coefficients as parameters ordered before the spatial
+coordinates. A finite family of polynomials in ordered real
+variables admits a finite cylindrical partition into connected
+cells on which their signs are constant. The cells can be described
+by Boolean combinations of polynomial signs. We recall a
+construction to specify the uniformity in the parameters.
+
+At a projection step write the last variable as \(z\) and all
+earlier variables as \(y\). Adjoin the \(z\)-derivatives of each
+polynomial, through its degree. Project all their coefficients to
+the \(y\)-space. Also project the following finite lists of minors.
+For every product \(P\) of a subset of the enlarged family, and
+each possible positive specialized degree of \(P\), take the
+minors of the Sylvester matrix of the degree-truncated \(P\) and
+its \(z\)-derivative. Zero and constant specializations are handled
+by the coefficient tests.
+
+Inductively partition the base into connected cells on which all
+these projected signs are fixed. On each such cell, each member
+of the enlarged family is identically zero in \(z\) throughout the
+cell or has fixed degree and nonvanishing leading coefficient.
+Take the product of the nonzero members. For positive degree, the
+projected minors fix the degree of its gcd with its derivative.
+Indeed the nullity of the Sylvester map
+\((A,B)\mapsto AP+BP'\), with degrees of \(A,B\) bounded strictly
+by those of \(P',P\) respectively, is that gcd degree, by factoring
+out the gcd and using coprimality. The number of distinct complex
+roots of the product is consequently constant.
+
+Locally around any base point, the roots with multiplicities stay
+in disjoint small disks around the distinct roots at that point,
+with the same total multiplicities in each disk. This elementary
+continuity fact follows from boundedness of roots when the leading
+coefficient stays away from zero and uniqueness of the multiset
+of roots of a limiting polynomial. Constancy of the distinct root
+count forces exactly one distinct root in each disk. Conjugation
+then preserves the real or nonreal status of each root locally.
+The same argument for the factors fixes which of them vanish at
+a root of the product. Thus the distinct real roots of the product
+form continuous ordered functions on the base cell.
+
+The graphs of these roots and the open bands between them,
+including the two unbounded bands, give the next cells. They are
+connected, as each band is homeomorphic over the base to a product
+with an interval. Each member of the enlarged family has constant
+sign on each cell. These cells have quantifier-free descriptions.
+We use the following univariate form of Thom's lemma.
+For a single univariate polynomial, the set on which its full list
+of derivative signs is prescribed is an interval, a point, or
+empty. This follows by descending from the highest derivative,
+since on an interval with fixed derivative sign the preceding
+function is monotone. The intersection of such sets for all
+members is again an interval, a point, or empty. Hence a sign
+vector of the enlarged family cannot reappear on separated cells
+in the same vertical fiber. A section is distinguished from its
+neighboring bands by a zero of a nonzero polynomial. Each lifted
+cell is therefore specified by its base cell and a fixed sign
+vector. Starting in zero variables proves the construction by
+induction.
+
+For clarity, the finite combinatorial choices in this construction
+can be made before any input coefficients are supplied. All
+variable coefficients are among the first variables, so the
+universal polynomials have rational coefficients. In constructing
+the partition one may choose a real algebraic sample in each
+cell, by taking the indicated root over the preceding sample for
+a section and a rational point between neighboring roots for a
+band. The elementary univariate procedure uses Euclidean division
+and isolation by rational intervals. In detail, for a square-free
+polynomial use its derivative and the negatives of successive
+remainders. After zero entries are omitted, the number of sign
+variations is unchanged across a zero of an intermediate member,
+whose neighbors there have opposite signs, and decreases by one
+across a root of the first polynomial. Thus variation differences
+count the distinct roots between nonroot endpoints. Repeated roots
+can first be removed by the gcd with the derivative. This gives
+isolation by subdivision with rational endpoints.
+
+Arithmetic in a previously chosen real algebraic sample tower
+is effective by induction. Suppose the next sample is a root
+\(\alpha\) of a square-free polynomial \(q\) over the preceding
+sample field, isolated in a rational interval \((a,b)\) with
+\(q(a)q(b)\ne0\). For a polynomial \(h\) over that field,
+\(h(\alpha)=0\) exactly when \(\gcd(q,h)\) has a root in
+\((a,b)\). Apply the preceding variation count to this gcd,
+with a nonzero constant gcd giving count zero. This tests the
+specified root even when \(q\) is reducible.
+
+If \(h(\alpha)\ne0\), refine the isolating interval by bisection,
+using the root count for \(q\) to retain \(\alpha\). If a midpoint
+equals \(\alpha\), evaluate \(h\) there directly. Otherwise
+continue until the two endpoints are nonzeros of \(h\) and the
+variation count for the square-free part of \(h\) certifies that
+there is no root of \(h\) between them. A nonzero constant \(h\)
+needs no refinement. The process terminates by continuity and
+isolation, and either endpoint now gives the sign of \(h(\alpha)\).
+For rational expressions test numerator and denominator separately.
+These operations recursively reduce to the preceding sample field.
+The entire preparation is finite for the fixed format.
+
+Cylindricity now gives the required fixed-format quantifier
+elimination. For an existential last variable, mark each base
+cell having at least one lifted cell where the desired sign
+formula holds. The projection is the union of the marked base
+cells. Complementation and iteration handle arbitrary fixed
+quantifier patterns. The resulting Boolean formulas involve only
+polynomial signs in the free variables.
+
+Apply the decomposition with the coefficients of \(H\) first.
+For fixed coefficients the fiber cells in \(\{H\ne0\}\) are
+connected and have a bounded finite list of labels. Build a graph
+of these cells. Join two cells when the closure of either meets
+the other. For a cell \(C\), closure membership at \(y\) is
+expressed by
+\[
+ \forall u>0\ \exists x\quad
+        x\in C\ \text{ and }\ \|x-y\|^2<u.
+\]
+The graph tests are fixed-format real formulas and hence are
+decided by the polynomial sign procedure above. A union of cells
+in one graph component is connected, since attaching a connected
+set meeting the closure of another preserves connectedness.
+Different graph components are relatively closed in \(\{H\ne0\}\).
+Indeed, the closure of a finite union is the union of the closures,
+and meeting a cell of another component would give a graph edge.
+Their complements are relatively closed for the same reason.
+The graph components are therefore exactly the desired connected
+components.
+
+Use, for example, the least cell label of a graph component as its
+label. Point membership is a fixed sign decision. The existence
+of a point in any of its cells with \(f=0\) is another
+fixed-format quantified formula. This proves both assertions.
+\end{proof}
+
+The number of cells in this auxiliary construction may be very
+large. We will use Lemma~\ref{lem:components}, independently of
+that number, to bound the number of recursive parts and the number
+crossed by a polynomial.
+
+\subsection{Preserving the input relation under perturbation}
+
+We give a uniform symbolic convention for a single reporting
+instance. Replace each original polynomial sign in the definition
+of the relation by the appropriate condition in the right column
+of
+\[
+ \begin{array}{c|c}
+ \text{original sign}&\text{condition used for the perturbed data}\\
+ \hline
+ P>0&P>\zeta\\
+ P<0&P<-\zeta\\
+ P=0&-\zeta\le P\le\zeta .
+ \end{array}
+\]
+Here \(\zeta\) is a positive infinitesimal. Perturb each coordinate
+of each point by a distinct positive infinitesimal much smaller
+than every positive integral power of \(\zeta\). Give these
+coordinate perturbations a fixed hierarchical order, with each
+lower one smaller than every positive integral power of the
+preceding one. Points with equal input coordinates still have
+distinct identities and perturbations.
+
+On the finite input, nonzero polynomial values retain their signs
+and have magnitude greater than \(\zeta\). The variation of an
+original zero is smaller than \(\zeta\). Thus all original pair
+decisions, including equalities, are preserved.
+
+We also obtain the following general position property for any
+fixed degree \(t_0\). Put \(M(t_0)=\binom{D+t_0}{D}\). For any
+set of at most \(M(t_0)\) distinct point identities on one side,
+the evaluation vectors of the monomials of degree at most \(t_0\)
+are linearly independent. To justify this, the span of evaluation
+vectors over the whole space is the full monomial space, since
+a polynomial vanishing everywhere is zero. One can therefore
+choose the requisite number of positions with independent vectors.
+Some evaluation minor is a nonzero polynomial in their coordinates.
+Independent formal translations of the coordinates keep it a
+nonzero polynomial in the perturbation variables, so its
+hierarchical leading coefficient is nonzero.
+
+We specify why this convention requires only the allowed RAM
+operations. Below, every partition polynomial will be constructed
+by a bounded number of arithmetic operations and branches from a
+fixed number of sampled points. The signs in
+Lemma~\ref{lem:cad} involve only fixed-degree expressions in the
+coefficients and the few points being tested. Each resulting
+predicate uses a bounded number of perturbation variables and
+monomials, with bounded degrees. Clear denominators while keeping
+track of their signs and collect equal monomials. Write the
+variables in decreasing order of magnitude as
+\(\zeta,\delta_1,\ldots,\delta_m\). For an exponent tuple
+\((e_0,e_1,\ldots,e_m)\), order the reversed tuples
+\((e_m,\ldots,e_1,e_0)\) lexicographically in increasing order.
+The first nonzero coefficient in this order gives the sign,
+since the exponent of the smallest infinitesimal is minimized
+first. If all coefficients vanish the sign is zero.
+All coefficient operations are arithmetic and comparisons on the
+original data. Perturbation indices are point identities and
+coordinate numbers. Only original point identities are passed
+down the search recursion. A child does not substitute the
+successive polynomials of all its ancestors into its coordinates.
+
+For a fixed finite reporting input, the possible samples, balanced
+sign assignments, branches of fixed-size elimination, and resulting
+partition polynomials form a finite set. The polynomial sign
+predicates used for membership, crossing tests, and all choices
+of candidates also form a finite set. Repeating a sampling trial
+does not enlarge it. There is a simultaneous realization of these
+signs by sufficiently small positive real perturbations in the
+chosen hierarchy. This follows successively by dominance of the
+leading nonzero coefficients for the finite list of expressions.
+The general position minors and the original relation tests can
+be included in the list. All statements about connectedness,
+root graphs, and simultaneous bisection in this proof apply to
+such a realization in ordinary real space. The algorithm never
+needs to generate the numerical perturbations.
+
+\subsection{A balanced polynomial partition}
+
+We use the polynomial ham-sandwich method in monomial
+coordinates. For background on polynomial partitioning see
+Guth and Katz~\cite{guthkatz}. We derive the finite simultaneous
+bisection principle needed here from the odd-map form of the
+Borsuk--Ulam theorem, including a proof of that form.
+
+\begin{lemma}[Odd-map bisection principle]\label{lem:odd}
+For \(m\ge1\), every continuous odd map \(S^m\to\RR^m\) has a
+zero. Consequently, given \(h\) finite groups of evaluation
+vectors in a real space of dimension greater than \(h\), there
+is a nonzero linear functional such that in each group at most
+half the vectors have strictly positive value and at most half
+have strictly negative value.
+\end{lemma}
+
+\begin{proof}
+For the first assertion, suppose the map has no zero. Work on
+the boundary of the \((m+1)\)-dimensional cross-polytope
+\(\{\sum |x_i|\le1\}\), identified with the sphere by radial
+projection. Give it an antipodally symmetric triangulation by
+iterated barycentric subdivision of its faces. The mesh tends to
+zero. In a simplex of dimension at most \(m\), barycenters of two
+nested faces are at distance at most \(m/(m+1)\) times the
+original diameter, which gives this assertion by iteration.
+
+Label each vertex by a signed index in
+\(\{\pm1,\ldots,\pm m\}\) corresponding to a coordinate of largest
+absolute value of the map there, resolving ties by the least
+index. The minimum of that largest absolute value over the compact
+sphere is positive. By uniform continuity, sufficiently fine mesh
+precludes opposite labels on one edge. Antipodal vertices have
+opposite labels. Mapping a vertex to the signed coordinate unit
+vector given by its label now defines an antipodal simplicial map
+to the boundary of the \(m\)-dimensional cross-polytope, since
+any set of its vertices without an opposite pair spans a face.
+
+For completeness, such a simplicial map is impossible by the
+following parity argument on chains with coefficients modulo two.
+Let \(T\) denote the antipodal map. In the domain take nested
+coordinate spheres of dimensions \(0,\ldots,m\) and choose one
+closed hemisphere of each, with the preceding sphere as its
+boundary. These are subcomplexes of the chosen subdivision. Let
+\(c_i\) be the sum of the \(i\)-simplices of the chosen
+hemisphere, with \(c_0\) one vertex. Each interior face cancels
+twice, so \(\partial c_i=(1+T)c_{i-1}\). Their simplicial images
+\(d_i\) satisfy the same identity, using zero for collapsed
+simplices of smaller dimension. This is the chain map identity
+obtained by summing the faces of each simplex modulo two.
+The target has dimension \(m-1\), so \(d_m=0\).
+
+No target simplex is fixed by \(T\), since such a simplex would
+contain opposite vertices. A chain annihilated by \(1+T\) is
+therefore of the form \((1+T)b\), by choosing one simplex of
+each paired orbit in its support. Starting with \(d_m=0\),
+we obtain \(d_{m-1}=(1+T)b_{m-1}\). Taking boundaries
+successively gives
+\(d_i+\partial b_{i+1}=(1+T)b_i\) down to \(i=0\), with
+\(b_m=0\). The sum of coefficients of the right side in dimension
+zero is even. The left side has odd sum because \(d_0\) is one
+vertex and a boundary of edges has even sum. This contradiction
+proves the odd-map assertion.
+
+For the second assertion restrict the coefficients of a functional
+to a unit sphere in any \((h+1)\)-dimensional linear subspace of
+the dual space. For each group use the sum of
+\(\varphi_\sigma(\ell(v))\) as one coordinate of a continuous odd
+map, where
+\(\varphi_\sigma(t)=\max\{-1,\min\{1,t/\sigma\}\}\).
+Take a zero for each \(\sigma>0\) and a convergent subsequence as
+\(\sigma\downarrow0\). If strictly more than half of a group had
+positive value at the limit, their terms would all be one for
+small enough \(\sigma\), and the sum could not be zero. The same
+reasoning applies to the negative values.
+\end{proof}
+
+\begin{lemma}[Partition construction]\label{lem:partition}
+For every sufficiently large fixed power of two \(r\), a list of
+\(a\) perturbed points as above, with \(a\) above a fixed threshold,
+can be partitioned by a polynomial \(H\) of degree \(O_D(r)\)
+such that
+\begin{enumerate}
+\item no point of the list lies on \(H=0\),
+\item every component of \(\{H\ne0\}\) contains at most \(2a/r^D\)
+points.
+\end{enumerate}
+The expected construction time is \(O_{D,r}(a)\), including
+classification of the points, and the working space is
+\(O_{D,r}(a)\).
+\end{lemma}
+
+\begin{proof}
+Draw a sample of size \(L_0\) uniformly with replacement, where
+\(L_0\) is a sufficiently large fixed multiple of \(r^D\) chosen
+below. Reject a trial with any repeated identity. There are
+\(k_0=D\log_2 r\) bisection stages. At stage
+\(e=0,\ldots,k_0-1\), there are \(2^e\) groups of the same even
+size. Choose the least \(t_e\) such that
+\[
+ \binom{D+t_e}{D}>2^e.
+\]
+Apply Lemma~\ref{lem:odd} to the evaluation vectors of degree at
+most \(t_e\) in all the current groups. The functional is a
+nonzero polynomial. Its zero evaluation vectors form an
+independent set, since the general position property implies
+there are fewer than \(\binom{D+t_e}{D}\) of them. In each group
+choose signs for the zeros to make exactly half of the values
+positive and half negative. A coefficient perturbation can realize
+all these signs simultaneously. Indeed, independence allows
+prescribed values \(1\) or \(-1\) on the zero vectors, and a small
+multiple of this change preserves all existing strict signs.
+
+To construct one such polynomial, try all balanced sign assignments
+of the fixed-size sample. A feasible strict assignment can be scaled
+to have all signed evaluations at least one. Feasibility and a
+solution to these finitely many linear inequalities require only
+fixed-size arithmetic and comparisons. For example, elimination
+of a variable compares every lower bound on it with every upper
+bound, passing through inequalities with zero coefficient.
+Back-substitution chooses a feasible endpoint, or zero when
+unconstrained. This procedure also covers unbounded feasible sets.
+It chooses coefficients that are rational functions of the sample
+coordinates on each branch. No nonsampled point lies on the chosen
+polynomial, because its independent coordinate perturbations cannot
+make a nonzero polynomial with coefficients from the sample field
+vanish identically.
+
+Let \(h_e\) be the polynomial at stage \(e\) and take
+\(H=\prod_e h_e\). Since \(t_e=O_D(2^{e/D})\),
+\begin{equation}
+ \deg H\le\sum_e t_e=O_D(r).
+ \label{eq:partitiondegree}
+\end{equation}
+Every final sign region of the \(h_e\)'s contains exactly
+\(L_0/r^D\) sample points. A connected component of
+\(\{H\ne0\}\) lies in one such sign region.
+
+It remains to ensure that these sign regions are balanced on the
+whole list despite their dependence on the sample. Consider the
+family of intersections of prescribed strict sign conditions for
+\(k_0\) polynomials of the respective degree bounds. On \(m\)
+points this family induces at most \(C_{D,r}(m+1)^{c_{D,r}}\)
+distinct subsets. In fact, for a single polynomial the evaluation
+signs are linear sign conditions on its coefficient vector. In
+a fixed dimension \(q\), the number of open regions of an
+arrangement of \(m\) hyperplanes is at most
+\(\sum_{j=0}^q\binom mj\), by adding one hyperplane at a time and
+counting the split regions on the new hyperplane. For sign vectors
+with zeros, select at most \(q\) independent hyperplanes defining
+the common intersection of the zero hyperplanes and apply the
+same count in that intersection to the other hyperplanes. This
+still gives a polynomial in \(m\). Multiplying the bounds for
+the fixed list of polynomials proves the claim.
+
+We give the uniform sampling estimate by a
+Vapnik--Chervonenkis argument~\cite{vc}, using the polynomial
+bound on induced subsets just proved. Put \(\omega=1/r^D\) and
+take two independent lists \(S,S'\) of \(L_0\) draws with
+replacement. Write \(p(F)\) for the population fraction of a set
+\(F\), and \(p_S(F)\) for its sample fraction. Conditional on
+\(S\) having some \(F\) with \(p(F)-p_S(F)>\omega\), fix one
+such \(F\). The variance of \(p_{S'}(F)\) is at most
+\(1/(4L_0)\). For sufficiently large \(L_0\), the conditional
+probability that \(p_{S'}(F)-p_S(F)>\omega/2\) is at least \(1/2\),
+by Chebyshev's inequality.
+
+Independently swap the two draws in each corresponding pair of
+the lists. Their joint law is unchanged. Conditional on the
+unswapped draws, a difference for any fixed induced subset is a
+sum of independent random signs times coefficients of magnitude
+at most \(1/L_0\). The probability of absolute difference at
+least \(\omega/2\) is at most
+\(2\exp(-L_0\omega^2/8)\). This follows by bounding the moment
+generating function using \(\cosh x\le\exp(x^2/2)\) and optimizing
+the exponential parameter. The union of the two lists has at most
+\(2L_0\) points, with only polynomially many induced subsets as
+just proved. Hence the probability of any underestimation by
+more than \(\omega\) is bounded by
+\[
+ 4 C_{D,r}(2L_0+1)^{c_{D,r}}\exp(-L_0\omega^2/8).
+\]
+Choose \(L_0\) to make this at most \(1/4\). The probability of
+any repeated identity in the first list is at most
+\(L_0(L_0-1)/(2a)\), which is at most \(1/4\) for \(a\) above a
+fixed threshold.
+
+With probability at least \(1/2\) the trial has distinct identities
+and all its final sign regions contain at most \(2a/r^D\)
+population points. Scan the list to verify these bounds and
+that no point is a zero of \(H\). Reject any failed trial and
+draw a fresh sample. The scan and the classification into actual
+components using Lemma~\ref{lem:cad} take \(O_{D,r}(a)\) work.
+The constant-size sampling cost from random bits is
+\(O_{D,r}(\log(2a))\) in expectation. The success probability
+proves the stated bound. All arrays may be reused on a new trial.
+\end{proof}
+
+\subsection{The reporting recursion}
+
+\begin{proof}[Proof of the reporting assertion of
+Theorem~\ref{thm:geom}]
+At each node interchange the roles of the two sides if necessary
+so that \(a\ge b\), transposing the relation accordingly. Empty
+problems terminate. Use direct enumeration at a fixed small
+size threshold. Otherwise partition the larger side by
+Lemma~\ref{lem:partition}.
+
+For each nonempty component \(\Omega_i\) let \(a_i\) be its point
+count. For a fixed point of the smaller side, specialize the
+polynomials of the perturbed relation in the other \(D\)
+coordinates. Determine every identically zero polynomial by
+coefficient tests and fix its sign. If \(\Omega_i\) meets the
+zero set of any remaining specialized polynomial, copy that
+smaller-side point into its list of recursive candidates. Otherwise
+all signs are constant on \(\Omega_i\) by connectedness. Evaluate
+the relation at one representative and, if true, report every
+pair of that point with the \(a_i\) points of the component.
+Lemma~\ref{lem:cad} implements these tests.
+
+Write \(b_i\) for the number of recursive candidates of component
+\(i\). Lemmas~\ref{lem:components} and~\ref{lem:partition} imply
+\begin{equation}
+ \begin{gathered}
+  \#\{i\}\le C_1r^D,\qquad
+  \sum_i a_i=a,\qquad a_i\le 2a/r^D,\\
+  b_i\le b,\qquad
+  \sum_i b_i\le C_2r^{D-1}b.
+ \end{gathered}
+ \label{eq:childcounts}
+\end{equation}
+Here \(C_1,C_2\) are independent of \(r\). The degree bound in
+\eqref{eq:partitiondegree} has constant depending only on \(D\),
+and the number and degrees of specialized polynomials are bounded
+by the original fixed relation and its two sign thresholds.
+The complexity of the component decision procedures enters the
+node work, which is \(O_{D,r}(a+b)\) in expectation apart from
+the pairs emitted. This distinction between the constants in
+\eqref{eq:childcounts} and the node work permits the choice of
+\(r\) below.
+
+Set \(\rho=D/(D+1)\). Choose \(\rho<\gamma<1\) and \(\nu>0\)
+with
+\[
+ 2(\gamma-\rho)+\nu<\xi.
+\]
+By concavity and \eqref{eq:childcounts},
+\begin{align}
+ \sum_i(a_ib_i)^\gamma
+ &\le(2a/r^D)^\gamma
+      (C_1r^D)^{1-\gamma}(C_2r^{D-1}b)^\gamma
+ \notag\\
+ &\le C_3 r^{D-(D+1)\gamma}(ab)^\gamma.
+ \label{eq:contraction}
+\end{align}
+The exponent of \(r\) is negative and \(C_3\) is independent of
+\(r\). Take a sufficiently large fixed power of two \(r\ge4\)
+so that \(C_3r^{D-(D+1)\gamma}\le1/4\). In particular
+\(2/r^D<1\) for every \(D\ge1\).
+Now fix the sample size and the initial direct-enumeration
+threshold from Lemma~\ref{lem:partition} for this \(r\).
+
+To accommodate unbalanced sizes use
+\[
+ \Psi(a,b)=(a+b)^\nu\bigl((ab)^\gamma+a+b\bigr).
+\]
+For every child we have
+\[
+ \frac{a_i+b_i}{a+b}\le\frac12+\frac1{r^D}
+   =\kappa<1,
+\]
+using \(a\ge b\) and \(2/r^D<1\). Thus
+\begin{equation}
+ \sum_i\Psi(a_i,b_i)
+ \le (a+b)^\nu
+   \left(\tfrac14(ab)^\gamma+\kappa^\nu a+C_r b\right).
+ \label{eq:psi}
+\end{equation}
+Since \(\gamma>1/2\), uniformly for \(1\le b\le a\),
+\[
+ \frac{(ab)^\gamma}{b}
+ =a^\gamma b^{\gamma-1}\ge a^{2\gamma-1}.
+\]
+After \(r\) is fixed, increase the base threshold so that
+\(C_r b\le (ab)^\gamma/4\) above it. Equation~\eqref{eq:psi}
+then gives
+\(\sum_i\Psi(a_i,b_i)\le\kappa'\Psi(a,b)\) for a constant
+\(\kappa'<1\), for instance
+\(\kappa'=\max\{1/2,\kappa^\nu\}\).
+
+Conditional on a node's input the partition has the expected
+construction bound already proved, and every accepted partition
+has this contraction. Induction bounds the expected nonreporting
+work by \(O_{D,r,\gamma,\nu}(\Psi(a,b))\). Each pair either is decided at
+the present node or passes to just one child, because the points
+of the partitioned side are disjointly assigned. Every output is
+therefore emitted once. The extra work for output is \(O(k)\).
+Finally
+\[
+ (ab)^{\gamma-\rho}\le(a+b)^{2(\gamma-\rho)}
+\]
+gives \eqref{eq:report}.
+
+The lists at a node occupy \(O_{D,r}(a+b)\) words by
+\eqref{eq:childcounts}. During depth-first recursion the sizes
+on the active path decrease geometrically by the factor \(\kappa\).
+Storing all pending child lists at their respective parents
+therefore uses \(O_{D,r}(a+b)\) words in total. Reported pairs
+are consumed sequentially.
+\end{proof}
+
+\subsection{From reporting to minimization}
+
+Geometric queries in approximate dynamic programming are also
+studied in \cite{monge}. Here we establish the reduction from
+column minimization to strict-threshold reporting directly.
+The sampled columns' thresholds remain fixed for a reporting
+call, so the same list of remaining starts serves all columns.
+
+\begin{proof}[Proof of the minimization assertion of
+Theorem~\ref{thm:geom}]
+For \(a=1\) evaluate the sole start at each end. For \(a\ge2\)
+choose a uniform subset of \(s_0=\lfloor a/2\rfloor\) starts
+and recursively compute the column minima and witnesses on that
+subset. Keep these minima fixed as thresholds \(T_j\). Apply the
+reporting algorithm to the remaining starts and all ends, for
+the strict comparison \eqref{eq:threshold}. For each reported
+pair evaluate its original value and update a separate array of
+current best values and witnesses, initialized from the sample.
+The fixed thresholds used by the reporting recursion are never
+changed during the call.
+
+For a fixed end, order all starts by value and break ties
+arbitrarily. Every strictly improving start precedes the first
+sampled start. In a uniform subset of \(s_0\) ranks the expected
+number of preceding unsampled ranks is
+\[
+ \frac{a-s_0}{s_0+1}\le1.
+\]
+Indeed the \(s_0+1\) gaps before, between, and after the sampled
+ranks are exchangeable and sum to \(a-s_0\). Thus the expected
+number of reported pairs in this call is at most \(b\), without
+any independence assumption between columns. Strict comparison
+avoids enumerating the ties with the sampled minimum.
+
+Apply the reporting bound with a smaller loss than \(\xi\).
+The recursion has \(O(\log(2a))\) levels and all its input sizes
+are bounded by the original sizes. The logarithmic factor and
+the expected \(O(a\log(2a))\) bit cost of sampling by partial
+random permutations can be absorbed in the slack in \(\xi\).
+This proves \eqref{eq:geommin}.
+
+The successive start lists have a geometric size sum.
+A single array of \(b\) answers can be passed through the
+recursion. A second array for the fixed thresholds is needed
+only during reporting, which begins after the sample recursion
+has returned. Its storage is reused at the next level.
+The total working space is \(O_\xi(a+b)\) words. All outputs
+are correct on the original, unperturbed input by the preservation
+of the relation and exact evaluation of reported values.
+\end{proof}
+
+This proof uses fresh random choices conditional on each node's
+input. In particular it supplies the conditional expected time
+required by Theorem~\ref{thm:transfer}.
+
+\section{Semialgebraic comparisons for regression}
+\label{sec:application}
+
+\subsection{General designs and positive-weight polynomials}
+
+For a design of fixed dimension \(d\ge1\), denote prefix statistics
+by \(G(t),v(t),Y(t)\). The interval statistics are their differences.
+Define
+\[
+ D=\frac{d(d+1)}2+d+1.
+\]
+For the start coordinate vector take the independent entries of
+\(G(i)\), the \(d\) entries of \(v(i)\), and \(p_i-Y(i)\).
+For the end vector use the corresponding entries at \(j\) and
+\(T_j-Y(j)\). These form two \(D\)-dimensional lists.
+
+Write \(G=G(j)-G(i)\), \(v=v(j)-v(i)\). If \(G\) is positive
+definite, the comparison \(p_i+C_{ij}<T_j\) is equivalent to
+\begin{equation}
+ \bigl((p_i-Y(i))-(T_j-Y(j))\bigr)\det G
+       <v^\top\adj(G)v.
+ \label{eq:gramcompare}
+\end{equation}
+For singular \(G\succeq0\) of rank \(k>0\), choose a nonsingular
+principal \(k\)-by-\(k\) submatrix \(G_{SS}\). Such a submatrix
+exists by representing \(G\) as a Gram matrix and choosing
+\(k\) independent vectors. The corresponding columns of \(G\)
+span its range. Since \(v\in\range G\), the vector
+\[
+ \theta_S=G_{SS}^{-1}v_S,\qquad \theta_{\overline S}=0
+\]
+solves \(G\theta=v\). Consequently the fitted correction in
+\eqref{eq:cost} is \(v_S^\top G_{SS}^{-1}v_S\).
+The determinant of this positive definite submatrix is positive,
+so \eqref{eq:gramcompare} with the restricted entries applies.
+At rank zero the correction is zero. For every separated
+input pair \(i<j\) we have \(G\succeq0\). For such a matrix,
+rank \(k\) is characterized by a positive principal minor of
+order \(k\) and the vanishing of all principal minors of order
+\(k+1\), by the Gram representation. The empty minor is one,
+and the vanishing condition is vacuous for \(k=d\).
+These tests and the choice of the first admissible principal
+submatrix in a fixed ordering are Boolean combinations of signs
+of a fixed number of minors. They define a semialgebraic relation
+agreeing with the desired comparison on the data.
+
+For positive-weight polynomial designs, \(G(t)\) is determined by
+the \(2g+1\) weighted power sums of degrees \(0,\ldots,2g\).
+There are \(g+1\) response moments and one corrected offset or
+threshold. Thus we may take
+\begin{equation}
+ D=3g+3.
+ \label{eq:polyD}
+\end{equation}
+All coordinates are available in constant time from the prefix
+arrays, and values are evaluated by \eqref{eq:cost}.
+
+\begin{corollary}\label{cor:genericsearch}
+For the displayed general-design dimension \(D\), or for
+\eqref{eq:polyD}, separated sparse endpoint search on \(r\) cuts
+takes expected time \(O_\xi(r^{\alpha_D+\xi})\) and \(O_\xi(r)\)
+additional words after linear preprocessing, where
+\[
+ \alpha_D=\frac{2D}{D+1}=2-\frac{2}{D+1}.
+\]
+\end{corollary}
+
+\begin{proof}
+Apply \eqref{eq:geommin} with \(a+b=r\), using the comparison
+just constructed. The mixed term is \(O(r^{2D/(D+1)})\).
+\end{proof}
+
+For \(g=0\), \eqref{eq:polyD} gives \(D=3\) and
+\(\alpha_D=3/2\). The first branch of \eqref{eq:palpha}
+therefore gives \(p(\alpha_D)=2/5\). Thus positive-weight
+constant regression also admits \eqref{eq:guarantee} in expected
+time \(\TT(1/2,2/5)\) and \(O_\delta(n)\) working words.
+
+For \(g=1\), \(D=6\), and hence \(\alpha_D=12/7\). Substituting
+in \eqref{eq:palpha} gives
+\[
+ p(\alpha_D)=\frac{(5/7)(9/7)}2=\frac{45}{98}.
+\]
+For fixed \(g\ge2\),
+\[
+ \alpha_D=2-\frac2{3g+4},\qquad
+ p(\alpha_D)=\frac12-\frac2{(3g+4)^2}.
+\]
+This proves the weighted estimates of
+Theorem~\ref{thm:unconditional}, subject to the common
+exponent-loss accounting of Section~\ref{sec:precision}.
+
+\subsection{A four-coordinate comparison on the regular grid}
+
+For equally spaced explanatory variables and a common positive
+weight, apply an affine change to the explanatory variable so
+that \(x_t=t\). For \(n=1\) a translation suffices. Divide the
+objective and \(\lambda\) by the common weight, scaling any
+search offsets and thresholds by the same divisor. Multiply the
+final costs back by that weight. These changes preserve the
+segmentations and relative guarantee.
+
+For the unit-weight problem put
+\[
+ V_t=\sum_{u\le t}y_u,\quad
+ Z_t=\sum_{u\le t}u y_u,\quad
+ Y_t=\sum_{u\le t}y_u^2,\qquad
+ G(t)=
+ \begin{pmatrix}
+ t & t(t+1)/2\\
+ t(t+1)/2 & t(t+1)(2t+1)/6
+ \end{pmatrix}.
+\]
+Use the four coordinates per side
+\[
+ u_i=(i,V_i,Z_i,p_i-Y_i),\qquad
+ v_j=(j,V_j,Z_j,T_j-Y_j).
+\]
+For \(j-i\ge2\), apply \eqref{eq:gramcompare} with
+\(G=G(j)-G(i)\) and \(v=(V_j-V_i,Z_j-Z_i)^\top\).
+Every quantity in this polynomial inequality is determined by
+the four coordinates on each side.
+
+When \(j-i=1\), the determinant vanishes and the same inequality
+would have both sides zero. In that case \(C_{ij}=0\) and
+\(Y_j-Y_i=(V_j-V_i)^2\). The required comparison is therefore
+\begin{equation}
+ (p_i-Y_i)-(T_j-Y_j)<(V_j-V_i)^2.
+ \label{eq:lengthone}
+\end{equation}
+This completes the relation using just the stated coordinates.
+
+\begin{corollary}[Regular-grid rectangular search]
+\label{cor:four}
+For equally spaced, equally weighted linear regression on any
+separated lists of \(a\) starts and \(b\) ends, all column minima
+and one minimizing start per column can be computed in expected
+time
+\begin{equation}
+ O_\xi\left((a+b)^\xi
+              \bigl((ab)^{4/5}+a+b\bigr)\right)
+ \label{eq:four}
+\end{equation}
+and \(O_\xi(a+b)\) additional words after linear preprocessing.
+\end{corollary}
+
+\begin{proof}
+The comparison above satisfies Theorem~\ref{thm:geom} with \(D=4\).
+The prefix statistics come from the original equally spaced
+sequence, regardless of the gaps in the requested lists.
+\end{proof}
+
+\section{Equally spaced linear regression}
+\label{sec:regular}
+
+We give a different stopping rule and a refinement using the
+rectangular form of \eqref{eq:four}. Throughout this section
+\(x_t=t\) and \(w_t=1\).
+
+\subsection{Near intervals and a design estimate}
+
+Partition the cut positions into aligned blocks of \(B\) positions.
+Use exact dense search within a block by the time recursion for
+\(m\le B\). Use exact dense search also between adjacent
+\(B\)-blocks, at the time node whose two halves separate those
+blocks.
+
+More precisely, for \(m>B\) retain the cutoff
+\eqref{eq:discard}. The condition \(s=B,\ q>1/2\) of
+Section~\ref{sec:count} is replaced by the condition that the
+two side-\(B\) blocks be adjacent. In the transfer of this time
+node exactly one adjacent \(B\)-block pair crosses its midpoint.
+At any side \(s>B\) force subdivision of the unique rectangle
+containing this pair if the rectangle survives the cutoff.
+All other surviving rectangles use the goodness test
+\eqref{eq:good} and subdivide on failure.
+
+The two exact stopping rules are different. For instance, a
+pair of \(B\)-blocks whose indices differ by two has
+\(q\to1-(3/4)^4>1/2\) as \(B\) grows. In the present rule such
+a pair may be subdivided further.
+
+Suppose dense search on length \(r\) costs
+\(\Ot(r^{\alpha_0})\), initially ignoring any positive exponent
+loss. The transfers within \(B\)-blocks have total cost
+\(\Ot(NB^{\alpha_0-1})\) by summing the time recursion. An adjacent
+pair spans \(O(B)\) observations and there are fewer than \(N/B\)
+such pairs. Thus the total near-interval cost is
+\begin{equation}
+ \Ot(NB^{\alpha_0-1}).
+ \label{eq:near}
+\end{equation}
+
+Let a side-\(s\) rectangle have central length \(h=c-b\) and
+extension lengths \(u=s-1\). For \(h\ge2\), \eqref{eq:f} gives
+\begin{align}
+ 1-q
+ &=\frac{f(h)f(h+2u)}{f(h+u)^2}\notag\\
+ &=\left(1-\frac{u^2}{(h+u)^2}\right)^2
+   \prod_{\ell\in\{-1,1\}}
+       \left(1-\frac{u^2}{(h+u+\ell)^2}\right).
+ \label{eq:factor}
+\end{align}
+The product uses the four factors \(h-1,h,h,h+1\) with
+multiplicities. In particular, if \(1\le s\le h\), then
+\begin{equation}
+ \sqrt q\le 2s/h.
+ \label{eq:regularq}
+\end{equation}
+For \(s\ge2\) the denominators in \eqref{eq:factor} are at least
+\(h\), and \(1-\prod(1-v_i)\le\sum v_i\) for \(0\le v_i\le1\).
+For \(s=1\) the interaction is zero, also covering \(h=1\).
+
+A reached rectangle of side \(s<B\) is contained in a pair of
+nonadjacent \(B\)-blocks. It and its ancestors up to that
+side-\(B\) rectangle have \(h\ge B\). No such assertion is needed
+for larger ancestors. Thus a subdivided rectangle of side
+\(s<B\) has \(\sqrt q\le 2s/B\).
+Lemma~\ref{lem:fail} gives the corresponding bound
+\(R_s\lesssim K^2s/B\), in addition to \eqref{eq:coarse}.
+At coarser scales the forced subdivisions contribute at most one
+per time node at a given scale. For \(s>B\) their total number
+at scale \(s\) is at most
+\(\sum_{m\ge2s}N/m=O(N/s)\), summing dyadic \(m\).
+They fit in the coarse bound.
+
+The same child count used for \eqref{eq:recordcount} now yields
+\begin{equation}
+ \overline R_s\lesssim
+ \begin{cases}
+ K,&s\ge B,\\
+ \min\{K,K^2s/B\},&s<B.
+ \end{cases}
+ \label{eq:regcounts}
+\end{equation}
+A side-\(B\) parent producing records of side \(B/2\) is
+nonadjacent and has failed the test. At this boundary scale
+\(\min\{K,K^2/2\}=K\min\{1,K/2\}\), which is at least
+\((\sqrt3/2)K\). Thus the coarse parent bound suffices up to a
+constant factor. No bound on the interaction mass of descendants
+of a high-\(q\) parent is used in this regular-grid argument.
+
+\subsection{A conditional bound using two balanced searches}
+
+Assume \(\EqS\) and \(\Wo\). The near-interval exponent is
+\(\alpha_0=3/2\). For the two stages of the approximate transfer
+use the sparse exponent \(5/3\) obtained from \(\Wo\) by
+Lemma~\ref{lem:compression}. We may apply
+Lemma~\ref{lem:buffer} because the inner child still survives
+the cost cutoff after a forced subdivision.
+
+Set \(L_0=B/K\) and use \(\ell_s=\min(s,L_0)\), with integer
+rounding as specified in Section~\ref{sec:precision}. At the
+choice of \(B\) below we have \(L_0\ge1\). For \(s\ge L_0\),
+the record-dependent term is at most \(\lesssim KL_0^{-1/3}\).
+For \(s<L_0\), \eqref{eq:regcounts} gives
+\[
+ \overline R_s s^{-1/3}
+ \lesssim (K^2/B)s^{2/3}\le KL_0^{-1/3}.
+\]
+The basic buffer cost is at most \(\lesssim L_0^{2/3}\)
+per observation. Including \eqref{eq:near}, the total factor
+per observation is bounded by
+\[
+ B^{1/2}+(B/K)^{2/3}+K(B/K)^{-1/3}
+\]
+up to logarithmic factors. With
+\begin{equation}
+ B_*=K^{8/5},\qquad L_0=K^{3/5},
+ \label{eq:regtwo}
+\end{equation}
+the three powers of \(K\) are \(4/5,2/5,4/5\). This gives the
+precision exponent \(2/5\) in the second row of
+Theorem~\ref{thm:conditional}, with the dense exact alternative
+of exponent \(3/2\). If both exact searches have only
+polylogarithmic losses, the resulting time is
+\(\Ot(n\min\{n^{1/2},\eps^{-2/5}\})\).
+
+\subsection{Counting records by endpoint distance}
+
+For the remaining bounds we use Corollary~\ref{cor:four} in the
+two stages. Choose \(B\) to be a power of four and write
+\(t=\sqrt B\), an integer power of two.
+
+At scale \(s\), let \(u,v\) be the aligned indices of the start
+and end blocks, starting at zero. For a power of two \(z\ge1\),
+consider the distance band
+\[
+ z\le v-u<2z.
+\]
+Write \(T_{s,z}\) for the total number of approximate records in
+this band and put
+\[
+ R=\frac{sT_{s,z}}{N}.
+\]
+These symbols will always refer to a fixed scale and band in the
+following estimates.
+
+\begin{lemma}\label{lem:bands}
+For the regular-grid stopping rule,
+\begin{equation}
+ R\lesssim\min\{z,K^2/z\}.
+ \label{eq:band}
+\end{equation}
+If \(T_{s,z}>0\), then \(s\ge B/(2z)\).
+\end{lemma}
+
+\begin{proof}
+Each start block has at most \(z\) possible end blocks in the
+band, giving \(R\le z\). For \(z\ge4\) no record in the band
+can be a time-node root, whose block distance would be one.
+Its parent has block indices \(\lfloor u/2\rfloor\) and
+\(\lfloor v/2\rfloor\) at scale \(2s\); their difference is at
+least two and is of order \(z\). Its central length is at least
+a constant times \(zs\). In particular the parent has
+\(\sqrt q=O(1/z)\) by \eqref{eq:regularq}. A forced parent
+subdivision has adjacent blocks at its own scale, so this parent
+was subdivided on genuine failure. Lemma~\ref{lem:fail} on the
+parent scale and the four-child bound give \(R\lesssim K^2/z\).
+For \(z=1,2\) the candidate count suffices since \(K^2\ge3\).
+
+For \(s<B\) the central length of each record is at least \(B\).
+On the other hand it is \((v-u-1)s+1\le2zs\).
+This proves the second assertion for \(s<B\), and it holds
+directly for \(s\ge B\).
+\end{proof}
+
+\subsection{Grouping the records in linear space}
+
+Fix a time node, a scale \(s\), and a distance band \(z\).
+Partition the grid of block indices into aligned squares having
+\(t\) consecutive indices on each axis. Each square contains at
+most \(t^2=B\) records. Complete both stages of transfer within
+one square, update the true costs, and release its records before
+processing another square. Lemma~\ref{lem:realize} applies
+separately to these collections.
+
+For a fixed start block, the possible end blocks in the band meet
+at most \(O(1+z/t)\) index groups of width \(t\). The same bound
+holds with starts and ends interchanged. Within each square
+group the records by start block for stage one and by end block
+for stage two. Fix either stage and let \(G_0\) count its
+nonempty groups over all time nodes at the fixed scale and band.
+At any time recursion depth there are at most \(N/s\) blocks on the relevant
+side. The bound just given, followed by summing over the depths,
+and the separate bound \(G_0\le T_{s,z}\), give
+\begin{equation}
+ G_0\lesssim (N/s)J,\qquad J=\min\{R,1+z/t\}.
+ \label{eq:groups}
+\end{equation}
+When a time node's half is shorter than \(ts\), its entire
+relevant index rectangle can be treated as one square. This
+preserves the bound and the capacity, since both its index
+ranges have length less than \(t\).
+
+Here is an enumeration procedure with the stated space bound.
+After the left half of the current time node is solved, perform
+the exact transfers of that node once. For its approximate
+records we may traverse its rectangle tree separately for each
+scale and band. The tests defining this tree depend on the
+interval data, the cutoff, and the desired precision, so they can
+be repeated without reference to any tentative right-half values.
+Use depth-first order on each traversal. By dyadic alignment, a
+side-\(ts\) subtree covers one index square at scale \(s\) when
+such subtrees fit in the time node. Its records of the selected
+scale and band are encountered consecutively. If the node is
+smaller, use the whole node as just described. Subtrees that have
+already terminated at a larger scale produce no records of
+the selected finer scale. There is no enumeration of empty
+index squares. A repeated traversal skips every exact search
+already performed.
+
+We bound the total cost of these repeated traversals directly.
+Including forced subdivisions, the estimates preceding
+\eqref{eq:regcounts} give
+\[
+ N_s\lesssim
+ \begin{cases}
+ NK/s,&s\ge B,\\
+ NK^2/B,&s<B.
+ \end{cases}
+\]
+The sum of the numbers of internal rectangle-tree nodes is
+therefore \(\Ot(NK/B+NK^2/B)\). The total number of vertices is
+at most the number of roots plus four times the number of
+internal nodes. There are \(O(\log^2(2N))\) scale-band choices.
+Thus the full traversal overhead is
+\begin{equation}
+ \Ot\left(N(1+K^2/B)\right).
+ \label{eq:rescan}
+\end{equation}
+This is a global estimate for the regular-grid implementation.
+It does not use a time bound proportional to the outputs of an
+individual repeated traversal.
+
+The square occupies \(O(B)\) record words in a time node with
+\(m>B\). All its grouping and search arrays fit in \(O_\xi(m)\)
+words, and they can be released before the right half is solved.
+This gives \(O_\xi(N)\) working words over the time recursion.
+
+\subsection{The rectangular search cost}
+
+Let \(S=\min(s,B)\). A nonempty first-stage group of \(r_0\)
+records has \(s\) possible starts and \(r_0\le t\) representative
+ends. Split its \(s\) starts into groups of size at most \(S\).
+Using \eqref{eq:four} for each group pair and merging the
+minimizers at each representative end gives an expected cost
+bounded by
+\begin{equation}
+ O_\xi\left(
+ B^\xi\frac{s}{S}
+          \bigl((Sr_0)^{4/5}+S+r_0\bigr)
+       \right).
+ \label{eq:groupcost}
+\end{equation}
+We used \(S+r_0\le B+\sqrt B\le 2B\). In the second stage the
+\(s\) ends are split instead, giving the same bound. For each
+stage the nonempty group sizes satisfy
+\[
+ \sum r_0=T_{s,z}=(N/s)R,\qquad
+ \sum r_0^{4/5}\le G_0^{1/5}T_{s,z}^{4/5}.
+\]
+Let \(T_{\rm grp}(s,z)\) denote the total time for both stages
+at this scale and band, excluding record generation.
+Combining \eqref{eq:groupcost} with \eqref{eq:groups} for each
+stage and dividing by \(N\) gives
+\begin{equation}
+ \frac{\EE T_{\rm grp}(s,z)}{N}\lesssim_\xi B^\xi
+ \left(J+\frac RS+S^{-1/5}J^{1/5}R^{4/5}\right).
+ \label{eq:rectcost}
+\end{equation}
+The sorting and bookkeeping cost per record fits this bound,
+since \(T_{s,z}/N=R/s\le R/S\). The separate generation cost
+has already been bounded in \eqref{eq:rescan}.
+
+For a nonempty band Lemma~\ref{lem:bands} implies
+\(S\ge B/(2z)\). We consequently have
+\begin{align}
+ J&\lesssim 1+\min(z/t,K^2/z)
+                  \lesssim 1+K/\sqrt t,\label{eq:jbound}\\
+ R/S&\lesssim K^2/B.\label{eq:rsbound}
+\end{align}
+The mixed term satisfies
+\begin{align}
+ S^{-1/5}J^{1/5}R^{4/5}
+ &\lesssim (z/B)^{1/5}(1+z/t)^{1/5}
+                \min\{z,K^2/z\}^{4/5}.
+ \label{eq:mixed}
+\end{align}
+For \(z\le K\) the right side is increasing.
+For \(z\ge K\) its fifth power, apart from constant factors, is
+\(K^8B^{-1}(z^{-3}+t^{-1}z^{-2})\), which is decreasing.
+It is thus bounded by its value at \(z=K\). As long as \(t\le K\),
+this gives
+\begin{equation}
+ S^{-1/5}J^{1/5}R^{4/5}
+ \lesssim
+ (K/B)^{1/5}(K/t)^{1/5}K^{4/5}
+ =K^{6/5}B^{-3/10}.
+ \label{eq:mixedbound}
+\end{equation}
+
+Including \eqref{eq:near} and \eqref{eq:rescan}, and allowing
+the same small loss \(\xi\) in the dense search, the expected
+time for the approximation branch is bounded by
+\begin{equation}
+ \frac{\EE T_{\rm app}}{N}
+ \lesssim_\xi B^\xi
+ \left(B^{\alpha_0-1}+1+KB^{-1/4}
+                +K^2/B+K^{6/5}B^{-3/10}\right).
+ \label{eq:allregular}
+\end{equation}
+The summation over scales and distance bands contributes only
+logarithmic factors. We use \eqref{eq:allregular} at the
+following choices of \(B\), both satisfying \(t\le K\) up to a
+constant rounding factor.
+
+\paragraph{Using the dense hypothesis \(\EqS\).}
+Take \(\alpha_0=3/2\) and \(B_*=K^{3/2}\). The four nonconstant
+terms in parentheses in \eqref{eq:allregular} are respectively
+of orders
+\[
+ K^{3/4},\qquad K^{5/8},\qquad K^{1/2},\qquad K^{3/4}.
+\]
+The result, including the loss, is
+\(\Ot_\xi(NK^{3/4+3\xi/2})\).
+With the exact alternative and Section~\ref{sec:precision},
+this proves the expected bound \(\TT(1/2,3/8)\) in
+Theorem~\ref{thm:conditional}. If a dense implementation uses
+\(O(r)\) words and \(\Ot(r^{3/2})\) time with a fixed
+logarithmic exponent, including witness recovery, we obtain
+the more precise statement
+\begin{equation}
+ \EE T=
+ O_\delta\left(n\log^{O(1)}(2n)
+         \min\{n^{1/2},\eps^{-3/8-\delta}\}\right).
+ \label{eq:pureexact}
+\end{equation}
+The logarithmic exponent here is independent of \(\delta\).
+Equation~\eqref{eq:four} already includes its internal logarithmic
+costs in the positive exponent loss, and the remaining counting,
+sorting, and trial overheads have fixed logarithmic powers.
+The approximation branch still uses the positive exponent loss
+in \eqref{eq:four} and the working space is \(O_\delta(n)\).
+
+\paragraph{Using only the constructed search.}
+Apply Corollary~\ref{cor:four} also to the dense near intervals.
+Now \(\alpha_0=8/5\). Choose \(B_*=K^{4/3}\).
+The near cost is \(B_*^{3/5}=K^{4/5}\), and the mixed cost
+is \(K^{6/5}B_*^{-3/10}=K^{4/5}\). The other two nonconstant
+terms are both \(K^{2/3}\). Equation~\eqref{eq:allregular}
+gives the expected bound \(\TT(3/5,2/5)\), completing the
+regular-grid estimates of Theorem~\ref{thm:unconditional}.
+
+The two constructions giving the exponent \(2/5\) have different
+requirements. The balanced two-search proof uses \(\EqS,\Wo\)
+and can inherit determinism. The rectangular proof uses the
+geometric search of Section~\ref{sec:geometry}, with an exact
+alternative of exponent \(8/5\).
+
+\section{Precision, arithmetic, and the exact alternative}
+\label{sec:precision}
+
+We give the details needed to turn the preceding balances into
+algorithms under the stated model.
+
+\subsection{Arithmetic operations and integer scales}
+
+All interval costs are evaluated by fixed-dimensional elimination.
+The coefficients of the determinant polynomials in
+\eqref{eq:ratio} and their leading nonzero terms at zero can be
+computed using only arithmetic and comparisons. The relative
+test is \eqref{eq:squared}. Logarithms, matrix square roots,
+and eigenvalues used in the proofs are absent from these
+computations.
+
+For rational choices of the precision exponents, a scale within
+a constant factor of \(K^\beta\) can be selected by comparisons
+of integer powers. For example, \(B_*=K^{4/3}\) corresponds to
+\(B_*^3\eta^2=1\), and \(B_*=K^{3/2}\) corresponds to
+\(B_*^4\eta^3=1\). Iterating through powers of two, or powers of
+four in the rectangular implementation, produces the required
+rounding when the desired scale is at most \(N\).
+For the balanced regular-grid algorithm, take the largest
+dyadic integer at most \(B/K\) when this is at least one,
+and take one otherwise. The test for a candidate \(L\) is
+\(L^2\le B^2\eta\). Cap the resulting search size by \(s\).
+For the rectangular algorithm the integer \(t\) is just the
+power of two whose square is the chosen power of four \(B\).
+
+Every admissible integer scale defines a correct algorithm,
+regardless of its running time. The choices made in the
+balances affect only the bounds.
+
+\subsection{Selecting among algorithms with time limits}
+
+We record a procedure useful both for arbitrary real \(\alpha\)
+and for combining bounds with different exponent losses.
+
+\begin{lemma}\label{lem:trials}
+Suppose \(M\) candidate algorithms on the same input are correct
+whenever they finish and each uses at most \(S(N)\) working
+words, where \(S(N)\ge N\). Each trial can be restarted with
+fresh independent random bits. Suppose that one fixed candidate,
+if run to completion, has expected time at most \(U\) conditional
+on the history at the start of each of its trials, including
+initialization in the time count. Include a deterministic
+quadratic-time candidate. A sequential procedure obtains a
+correct result in expected time \(O(M(U+1))\) using \(O(S(N))\)
+working words. If all candidates are deterministic, the same
+bound holds for the least running time in place of \(U\).
+\end{lemma}
+
+\begin{proof}
+Use a common step limit, initially one, and double it after each
+round. In a round run each candidate from the beginning for at
+most this many steps, terminating on the first completion.
+Release the workspace of a stopped trial before the next one.
+All initialization performed within a trial is part of its
+step count. The candidates share a single region of working
+storage, with their partial results discarded on a restart.
+
+Before the limit reaches \(4U\), the sum of the limits is
+\(O(U+1)\). At a limit of at least \(4U\), the conditional
+probability that the candidate of expectation at most \(U\)
+fails to finish is at most \(1/4\), by Markov's inequality
+and a fresh restart. Thus the expected cost of subsequent
+rounds is bounded by a constant times \(M(U+1)\), since the
+limits grow by a factor of two while the probability of reaching
+each additional round decreases by at least a factor of four.
+The deterministic quadratic candidate bounds the number of
+rounds even for exceptional random choices. For deterministic
+algorithms the round containing the least required limit suffices.
+\end{proof}
+
+Apply the lemma with the full exact time-recursion algorithm and
+all admissible powers of two \(B\le N\) for the approximate
+algorithm under consideration. Use powers of four instead for
+the rectangular regular-grid construction. Include the direct
+recurrence \eqref{eq:dp} as a deterministic fallback. The number
+of candidates is \(O(\log(2N))\). Common deterministic prefix
+statistics and compression preprocessing can be built once.
+Any randomized preprocessing local to a restarted candidate
+is performed afresh within its trial, subject to the search
+interface. Shared preprocessing of cost \(P(n)\) can be charged
+once when the conditional guarantees hold given its outcome
+and the history of all earlier trials. In that case the trial
+bound applies conditionally after the shared preprocessing.
+
+For the abstract transfer bound this enumeration removes the
+need to compute a nonrational power of \(K\) when \(\alpha\)
+is an arbitrary fixed real exponent. It also avoids deciding
+the better branch by an estimate that omits a small search
+loss. The approximate algorithms at different scales can choose
+different witnesses, but all their completed outputs obey
+\eqref{eq:guarantee}.
+
+\subsection{Accounting for exponent losses}
+
+In the proof of Theorem~\ref{thm:transfer}, every local exact
+search or group-pair search in the approximation branch has
+size \(O(B)\). The same is true in the balanced regular-grid
+algorithm. Replacing a bound \(\Ot(r^\alpha)\) by
+\(\Ot_\xi(r^{\alpha+\xi})\) therefore costs a factor at most
+\(O_\xi(B^\xi)\) in the approximate estimate. In the other
+regular-grid algorithm this is the factor already displayed
+in \eqref{eq:allregular}. The exact candidate has the corresponding
+factor at most \(O_\xi(N^\xi)\).
+
+In each application write \(B_*=K^\beta\), let \(a\) be the
+exponent per observation of the exact alternative, and let \(p\)
+be the precision exponent in the target bound. Equations
+\eqref{eq:Bsmall}, \eqref{eq:Blarge}, \eqref{eq:regtwo},
+and the two choices following \eqref{eq:allregular} all satisfy
+\[
+ \beta a=2p.
+\]
+If \(B_*\le N\), the enumeration contains a scale within a
+constant factor of \(B_*\). For the balanced regular-grid
+algorithm we can round up to the next dyadic integer, which
+is at most \(N\) and gives \(B/K\ge1\). For the rectangular
+algorithm we can round down to a power of four, preserving
+\(t\le K\). At a scale within the stated constant factor the
+additional loss is at most
+\[
+ O_\xi(K^{\beta\xi})=O_\xi(\eps^{-\beta\xi/2}).
+\]
+If \(B_*>N\), the exact alternative already has
+\(N^a\le K^{2p}\) and \(N^\xi\le K^{\beta\xi}\). For a requested
+loss \(\delta>0\), choose the search losses small enough that
+\[
+ \xi\le\min\{\delta,2\delta/\beta\}.
+\]
+When a search construction first absorbs logarithmic factors
+into its own loss, apply it directly with this final choice
+of search loss. Thus the precision branch incurs no additional
+factor \(n^\delta\) independent of \(\eps\).
+For the same fixed choice of \(\xi\), all trial workspaces are
+bounded by \(O_\xi(N)=O_\delta(N)\) words, including the search
+structures. Lemma~\ref{lem:trials} preserves this bound. With
+the pure search interface of \eqref{eq:transfer}, the common
+space bound is \(O(N)\).
+
+If the dense exact alternative in \eqref{eq:pureexact} has only
+polylogarithmic factors, its \(N^a\) bound retains that form
+under the time-limit procedure even when the approximation
+branch incurs \(B^\xi\). This proves the minimum in
+\eqref{eq:pureexact}. The same procedure proves the pure
+polylogarithmic form \eqref{eq:transfer} when the search
+interface has that form.
+
+Finally, the history condition on randomized calls permits all the
+time sums used above. In particular, a tied surrogate minimum can
+produce different realized values for different witnesses.
+Conditional on the history immediately before the next search,
+its offsets and input lists are fixed. The assumed expected cost
+bound holds for that conditional problem. Iterating conditional
+expectations gives the sums in the buffer and rectangular
+calculations. The constructed search uses precisely such fresh
+randomness.
+
+Since \(N=\Theta(n)\), these arguments finish the proofs of
+Theorems~\ref{thm:transfer}, \ref{thm:unconditional},
+and~\ref{thm:conditional} with their stated time and space
+conventions.
+
+\section{Examples and limits of the estimates}
+\label{sec:tests}
+
+Throughout this section we use linear regression (\(g=1\)),
+\(x_t=t\), and unit weights. In the growing examples take
+\(n=N-1\).
+
+\subsection{Why the chosen parent needs a true-cost evaluation}
+
+Consider the data
+\[
+ y=(3,0,0,0,1),\qquad
+ \lambda=\frac92,\qquad
+ \eps=\frac34,\qquad \eta=\frac3{11}.
+\]
+Take the rectangle \(A=\{0,1\}\), \(E=\{4,5\}\).
+By \eqref{eq:cost} or centered linear regression,
+\[
+ C_M=0,\quad C_{0,4}=\frac{27}{10},\quad
+ C_{1,5}=\frac3{10},\quad C_{0,5}=\frac{26}{5}.
+\]
+For example, on all five observations the response square sum
+is \(10\), the response sum is \(4\), the centered first moment
+is \(-4\), and the centered explanatory square sum is \(10\).
+The residual cost is \(10-16/5-16/10=26/5\).
+
+Equation~\eqref{eq:f} gives
+\(q=1-f(3)f(5)/f(4)^2=1/4\), and the goodness ratio is
+\[
+ \sqrt q\,\frac{\Delta C}{\lambda+C_O}
+       =\frac{26}{97}<\frac3{11}.
+\]
+The finalized prefix values at the two starts are \(0,9/2\).
+The two first-stage candidates in \eqref{eq:stageone} are
+\[
+ \frac92+\frac{27}{10}=\frac{36}{5},\qquad
+ \frac8{11}\frac92+\frac92=\frac{171}{22}.
+\]
+The first stage selects start zero. At end five the surrogate
+value is
+\[
+ (36/5+3/10)/(8/11)=165/16.
+\]
+The realized cost at this start is \(97/10\). Within the
+rectangle the true smaller cost is \(93/10\), at start one.
+In particular
+\[
+ \frac{93}{10}<\frac{97}{10}<\frac{165}{16}
+       <(1+\eps)\frac{93}{10}.
+\]
+This comparison is local to the rectangle. Among all starts,
+start two has cost \(9/2+9/2+1/6=55/6<93/10\).
+The example separates the role of the search proxy from the
+cost recorded for a parent.
+
+\subsection{A central-cost test can give too many failures}
+
+One might replace \eqref{eq:good} by the stronger requirement
+\begin{equation}
+ \sqrt q\,\Delta C\le\eta(\lambda+C_M).
+ \label{eq:old}
+\end{equation}
+It still implies the desired approximation on accepted
+rectangles, but it does not give the fine-scale failure bound
+\eqref{eq:fine} for arbitrary \(B\).
+
+Take a growing dyadic \(B\), \(N=16B\), \(n=N-1\), and unit
+weights with \(x_t=t\). Let \(y_1=1\) and \(y_t=0\) for
+\(t\ge2\), and let \(\lambda=1/n\).
+At the root time transfer consider the side-\(B\) pair
+\[
+ A_B=[0,B),\qquad E_B=[8B,9B),
+\]
+where half-open intervals of cut positions denote integer blocks.
+By \eqref{eq:f},
+\[
+ q(A_B,E_B)=1-\frac{f(7B+1)f(9B-1)}{f(8B)^2}
+       \longrightarrow 1-(63/64)^4<1/2.
+\]
+Thus this pair avoids the side-\(B\) exact stopping condition
+of the general construction for large \(B\).
+
+Inside it choose \(A=\{0,1\}\), \(E=\{c,c+1\}\) for each even
+\(8B\le c\le9B-2\). The grid is then aligned at side two.
+The central cost is zero and \(\sqrt q=2/c\). The least-squares
+fit of the single spike on \(c+1\) points has cost
+\[
+ C_O=1-\frac1{c+1}-\frac{3c}{(c+1)(c+2)}
+     =\frac{c(c-1)}{(c+1)(c+2)}.
+\]
+It follows that
+\[
+ \frac{\sqrt q\,\Delta C}{\lambda+C_M}
+ =\frac{2n(c-1)}{(c+1)(c+2)}.
+\]
+This is bounded away from zero, in fact greater than one for all
+sufficiently large \(B\) throughout the displayed range. Hence
+\eqref{eq:old} fails at fixed \(0<\eps\le1\). Every ancestor in
+the root transfer also has a central interval excluding the spike,
+since its start block contains both cuts zero and one. Its central
+cost is zero. Inclusion monotonicity of \(q\) and the outer cost
+forces those ancestors to fail as well. None is discarded by the
+cost cutoff.
+
+There are \(\Omega(B)\) such failures at side two, so \(R_2\)
+is bounded below by a positive constant. At fixed \(K\), the
+quantity \(K^{4/3}(2/B)^{1/3}\) tends to zero even after
+multiplication by any fixed power of \(\log(2N)\). This disproves
+the claimed fine-scale estimate with \eqref{eq:old}. With the
+outer-cost test \eqref{eq:good}, all these side-two rectangles
+are good for sufficiently large \(B\), since \(2/c\le\eta\).
+
+\subsection{Why the one-traversal buffer estimate is local}
+
+For unit weights, \(x_t=t\), and \(y_t=(-1)^t\), a length-\(h\)
+interval has residual cost
+\begin{equation}
+ C(h)=
+ \begin{cases}
+ \displaystyle h-\frac{3h}{h^2-1},&h\text{ even},\\[5pt]
+ \displaystyle h-\frac1h,&h\text{ odd}.
+ \end{cases}
+ \label{eq:alternating}
+\end{equation}
+For even \(h\) the response sum is zero and the absolute centered
+first moment is \(h/2\). For odd \(h\) the absolute response sum
+is one and the centered first moment is zero. Substituting these
+facts in centered linear regression gives \eqref{eq:alternating}
+for \(h\ge2\). For \(h=1\) use the zero singleton cost directly.
+
+With \(\lambda=1\), suppose \(h\asymp B\), \(u=s-1\to\infty\)
+and \(u/h\to0\). Uniformly when the constants in \(h\asymp B\)
+are fixed, \eqref{eq:factor} and \eqref{eq:alternating} imply
+\begin{align*}
+ \sqrt q&=(2+o(1))u/h,\\
+ \frac{\Delta C}{1+C_O}&=(2+o(1))u/h.
+\end{align*}
+Indeed each of the four subtracted fractions in the product in
+\eqref{eq:factor} is \((1+o(1))u^2/h^2\), and
+\(C(h)=h+O(1/h)\) gives \(\Delta C=2u+O(1/h)\).
+Thus
+\begin{equation}
+ \sqrt q\,\frac{\Delta C}{1+C_O}
+       =(4+o(1))u^2/h^2.
+ \label{eq:altasymptotic}
+\end{equation}
+
+Take \(K=2^{3r}\), \(B=2^{4r}\), \(N=16B\), and
+\(\eta=K^{-2}\), with \(r\) tending to infinity. In the root
+time node use the side-\(B\) rectangle \(A_B,E_B\) of the
+preceding example. Its interaction is below \(1/2\) for large
+\(r\). For the side
+\[
+ s=8B/K,
+\]
+all side-\(s\) subrectangles in this pair have \(7B\le h\le9B\).
+Equation~\eqref{eq:altasymptotic} gives the lower bound
+\((256/81+o(1))K^{-2}>\eta\) on their goodness ratio.
+The ratio is nondecreasing under enlargement, because \(q\) is
+nondecreasing and
+\[
+ \frac{\Delta C}{1+C_O}
+        =1-\frac{1+C_M}{1+C_O}
+\]
+is nondecreasing. No ancestor is removed by the cost cutoff,
+since interval residuals are at most their lengths. These
+rectangles are consequently reached and subdivided. Their
+number in this one time node is at least
+\[
+ (B/s)^2=K^2/64.
+\]
+At side \(s/4=2B/K\) the same ratio is at most
+\((16/49+o(1))K^{-2}<\eta\) within this side-\(B\) pair.
+
+For the whole root transfer, the adjacent side-\(B\) pair has
+central length one and \(q=1\), so it is processed exactly if
+reached under the general rule. All finer rectangles then have
+\(B\le h\le16B\). At side \(s_0=B/(4K)\),
+\eqref{eq:altasymptotic} gives an upper bound
+\((1/4+o(1))K^{-2}<\eta\) uniformly there. Thus the root transfer
+has no side-one records for large \(r\).
+
+A full repeated walk through the failure ancestors to find
+side-one records would visit \(\Omega(K^2)=\Omega(N^{3/2})\)
+rectangles in this node even though \(T=0\) at side one.
+The local bound \eqref{eq:buffer} with \(\ell=1\) allows only
+\(\Ot(N)\) work at that scale. The one-traversal charging argument
+avoids this problem. The repeated walks in the rectangular
+regular-grid construction have the different global accounting
+of \eqref{eq:rescan}.
+
+\subsection{The small loss in the rectangular estimate}
+
+The factor \((S+r_0)^\xi\) in the search estimate cannot simply
+be removed from \eqref{eq:groupcost}. A regular-grid example
+shows that the leading powers in the present summation can have
+no slack to absorb it.
+
+Take \(K=2^{4r}\), \(B=K^{3/2}\), \(t=K^{3/4}\), and \(N=8BK\).
+Use the alternating responses of \eqref{eq:alternating},
+\(\lambda=1\), and \(\eps=2/(K^2-1)\), so that \(\eta=K^{-2}\).
+Within each time node of length \(8B\), use the local cut blocks
+\[
+ A_B=[0,B),\qquad E_B=[6B,7B).
+\]
+These are on opposite sides of the time midpoint. Set
+\(s=2B/K\). For all side-\(s\) rectangles and their side-\(2s\)
+parents within this pair, \(5B\le h\le7B\).
+At side \(s\), \eqref{eq:altasymptotic} bounds the ratio above
+by \((16/25+o(1))K^{-2}\). At side \(2s\) it bounds the ratio
+below by \((64/49+o(1))K^{-2}\). Thus for large \(r\) all the
+parents fail and all the children succeed. The monotonicity used
+above ensures failure of the ancestors, and the cutoff never
+removes these intervals. They lie in nonadjacent \(B\)-blocks.
+
+Each such time node therefore produces \((B/s)^2=K^2/4\)
+records just in this pair. Their index differences belong to
+the band \(z=2K\). Since \(t\) divides \(B/s\), the squares are
+full, giving groups of \(r_0=t\) records and \(S=s\). There
+are \(\Theta(K^2/t)\) such groups per selected time node.
+The mixed part of the bound \eqref{eq:four}, summed over those
+groups and normalized per observation, has order
+\[
+ \frac{K^2/t}{B}(st)^{4/5}(s+t)^\xi
+      =\Theta_\xi(K^{3/4+3\xi/4}).
+\]
+This calculation concerns the sum of the available upper bounds.
+It is not a lower bound on the time of any search algorithm.
+It explains why the present proof retains \(\delta>0\) in the
+precision exponent of \eqref{eq:pureexact}.
+
+\section{Extensions to fixed-dimensional quadratic losses}
+\label{sec:quadratics}
+
+The determinant interaction and its summation have used no
+ordering property of the design vectors. We give an extension
+that also handles observations with positive individual minimum
+loss.
+
+Suppose each observation supplies fixed-size sufficient statistics
+for a nonnegative convex quadratic on \(\RR^d\),
+\begin{equation}
+ \ell_t(\theta)=\theta^\top G_t\theta-2v_t^\top\theta+r_t,
+ \qquad G_t\succeq0,\qquad \ell_t(\theta)\ge0
+                  \quad\text{for every }\theta.
+ \label{eq:quadratic}
+\end{equation}
+Here \(d\ge1\) is fixed. If the statistics must be constructed
+from a larger description, add the cost of reading that description
+and forming the statistics.
+
+The zero-dimensional case is immediate separately. Each loss is
+the constant \(r_t\), and the positive penalty makes one segment
+optimal for every nonempty prefix. Thus \(F_j=\lambda+\sum_{t\le j}r_t\)
+and \(\pi_j=0\) for \(j\ge1\), computable in linear time.
+
+\begin{proposition}\label{prop:quadratic}
+For the interval costs
+\(C_{ij}=\min_\theta\sum_{i<t\le j}\ell_t(\theta)\)
+of \eqref{eq:quadratic}, Theorem~\ref{thm:transfer} applies after
+subtracting the individual minimum losses. Without a specialized
+regression search hypothesis, the resulting expected time is
+\[
+ \TT\bigl(\alpha_D-1,p(\alpha_D)\bigr),\qquad
+ D=\frac{d(d+1)}2+d+1,\qquad
+ \alpha_D=\frac{2D}{D+1}.
+\]
+The original costs obey \eqref{eq:guarantee}, with
+\(O_\delta(n)\) working words.
+\end{proposition}
+
+\begin{proof}
+If \(v_t\) had a nonzero component in the kernel of \(G_t\),
+restricting \(\ell_t\) to a suitable line in that kernel would
+make it unbounded below. Hence \(v_t\in\range G_t\). Choose
+\(u_t\) satisfying \(G_tu_t=v_t\). Completing the square gives
+\[
+ \ell_t(\theta)=(\theta-u_t)^\top G_t(\theta-u_t)+e_t,
+ \qquad e_t=r_t-v_t^\top u_t\ge0.
+\]
+Subtract \(e_t\) from each observation. The remaining loss is
+a squared norm
+\(\|G_t^{1/2}\theta-G_t^{1/2}u_t\|^2\) with minimum zero.
+This representation is used only in the proof.
+The actual sufficient statistics and individual minima require
+only elimination and arithmetic.
+
+For the adjusted interval cost \(C'_{ij}\), the proof of
+Lemma~\ref{lem:corner} applies with the design rows of an
+observation taken as one group. The interaction uses precisely
+the cumulative \(G_t\)'s. All adjusted interval costs are
+nonnegative and monotone, with zero singleton costs. The cutoff,
+variation bounds, and transfer proof therefore apply unchanged.
+Zero quadratic observations may be used for the padded grid
+and its tests, with searches and updates restricted to original
+cuts as in Section~\ref{sec:count}. The semialgebraic comparison
+for the adjusted statistics uses the general-design coordinate
+count in Section~\ref{sec:application}.
+Corollary~\ref{cor:genericsearch} gives the asserted search
+exponent.
+
+Let \(E_j=\sum_{t\le j}e_t\), with \(E_0=0\).
+Since \(C'_{ij}=C_{ij}-E_j+E_i\), a search for the original
+costs also implements a search for the adjusted costs. In the
+notation of \eqref{eq:static},
+\[
+ M'_j(p)=M_j(p+E)-E_j,
+ \qquad (p+E)_i=p_i+E_i.
+\]
+The minimizing indices are unchanged by this transformation.
+For every partition of a prefix, the difference of its original
+and adjusted costs is \(E_j\). In particular
+\(F_j=F'_j+E_j\). Return
+\(\Fh_j=\Fh'_j+E_j\) with the same parent. Then
+\begin{align*}
+ \Fh_j
+ &=\Fh'_{\pi_j}+\lambda+C'_{\pi_j,j}+E_j\\
+ &=\Fh_{\pi_j}+\lambda+C_{\pi_j,j},\\
+ \Fh_j
+ &\le(1+\eps)F'_j+E_j\le(1+\eps)F_j.
+\end{align*}
+Feasibility gives the lower bound as before.
+\end{proof}
+
+For several responses sharing the same observation Gram matrices
+\(G_t\) and a common set of cuts, with independent coefficients
+for each response, one may also sum \eqref{eq:corner} over
+responses. The triangle inequality and the common \(q\) give the
+same factor \(\sqrt q\) for the summed costs.
+The fixed-dimensional search time statements require the total
+coefficient dimension to remain fixed.
+
+As a simple design with persistent rank deficiency, suppose
+observations come from two series and the design vector is
+either \((1,0)^\top\) or \((0,1)^\top\). Each segment has an
+independent constant for each series, and the cuts are shared.
+An interval with observations from just one series has singular
+Gram matrix regardless of its length. For series labels in order
+\(A,B,A,B\), responses \(0,0,1,1\), and \(\lambda=3/4\), the
+one-segment cost is \(1+3/4=7/4\). Cutting after the second
+observation gives zero residual and total cost \(3/2\).
+For either series considered alone, the residual improvement
+\(1/2\) would be smaller than the penalty. Sharing cuts changes
+the optimization even in this two-coordinate example.
+
+\section{Scope and limitations}
+
+The conclusions are operation counts for exact real arithmetic.
+They do not bound coefficient bit lengths, rounding errors, or
+the numerical conditioning of the determinant and elimination
+tests. The geometric search uses fixed-format algebraic decisions
+with constants that may depend strongly on dimension and the
+allowed exponent loss. The proofs give no practical speed
+comparison.
+
+The general transfer theorem uses an offline recursion.
+The right endpoints of many records, the corresponding interval
+statistics, and both coordinate lists of a geometric search are
+available together. The results do not give the same running
+times under a requirement to output a prefix answer before
+seeing later observations.
+
+The logarithms suppressed in the time bounds include those from
+the all-grid summation, capped cost variation, time recursion,
+sorting, compression, witness recovery, and, in the regular-grid
+construction, enumeration by scale and distance. We have not
+replaced all these factors by functions of \(\eps\) alone.
+In particular, for fixed precision the bounds allow powers of
+\(\log(2n)\). The explicit positive losses in the constructed
+search are also separate from these logarithms.
+
+The conclusions apply to independent fits on successive
+segments with the stated positive penalty. They do not address
+continuity constraints between fits or coefficients of growing
+dimension. Only one realizing parent per prefix is guaranteed.
+There is no assertion about preserving every optimal parent or
+enumerating tied segmentations. The stronger exact search
+interfaces \(\Wg\) and \(\EqS\) remain external assumptions, and
+the bounds here do not establish optimality of any precision
+exponent.
+
+\section*{Related manuscripts}
+The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here. See Yuki Fujita, \emph{Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression} (preprint draft, 2026).
+
+The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models. See Yuki Fujita, \emph{Principal angles of interval designs for predetermined queries and causal segmentation} (preprint draft, 2026).
+
+The causal algorithm must commit to each parent upon arrival. Our input is available in advance and our bounds do not provide this guarantee. See Yuki Fujita, \emph{Causal Approximation for Convex Quadratic Interval Losses} (preprint draft, 2026).
+
+\section*{Research disclosure}
+The author directed the research and selected its scope. AI agents
+developed the arguments, surveyed earlier work, prepared the computational
+checks and wrote the manuscript. Separate AI runs critically examined
+drafts. No independent human proof audit or external peer review is
+claimed. Priority remains unconfirmed. Finite checks cannot certify
+the general proofs. The comparison of geometric search methods is selective.
+
+\begin{thebibliography}{99}
+
+\bibitem{esa}
+Daniel Lokshtanov, Subhash Suri, and Jie Xue.
+\emph{Efficient Algorithms for Least Square Piecewise Polynomial
+Regression}.
+29th Annual European Symposium on Algorithms, LIPIcs 204,
+article 63, 2021.
+\href{https://doi.org/10.4230/LIPIcs.ESA.2021.63}
+{doi:10.4230/LIPIcs.ESA.2021.63}.
+
+\bibitem{monge}
+Gary L. Miller, Richard Peng, Russell Schwartz, and
+Charalampos E. Tsourakakis.
+\emph{Approximate Dynamic Programming using Halfspace Queries
+and Multiscale Monge Decomposition}.
+arXiv preprint, 2010.
+\href{https://arxiv.org/abs/1003.4942}{arXiv:1003.4942}.
+
+\bibitem{lws}
+Marvin K\"{u}nnemann, Ramamohan Paturi, and Stefan Schneider.
+\emph{On the Fine-Grained Complexity of One-Dimensional
+Dynamic Programming}.
+44th International Colloquium on Automata, Languages, and
+Programming, 2017.
+\href{https://arxiv.org/abs/1703.00941}{arXiv:1703.00941}.
+
+\bibitem{logdet}
+Ludovico Lami, Christoph Hirche, Gerardo Adesso, and
+Andreas Winter.
+\emph{From Log-Determinant Inequalities to Gaussian Entanglement
+via Recoverability Theory}.
+arXiv preprint, 2017.
+\href{https://arxiv.org/abs/1703.06149}{arXiv:1703.06149}.
+
+\bibitem{hopcroft}
+Timothy M. Chan and Da Wei Zheng.
+\emph{Hopcroft's Problem, Log-Star Shaving, 2D Fractional
+Cascading, and Decision Trees}.
+ACM--SIAM Symposium on Discrete Algorithms (SODA), 2022.
+\href{https://arxiv.org/abs/2111.03744}{arXiv:2111.03744}.
+
+\bibitem{matpat}
+Ji\v{r}\'{\i} Matou\v{s}ek and Zuzana Pat\'akov\'a.
+\emph{Multilevel polynomial partitions and simplified range
+searching}.
+arXiv preprint, 2014.
+\href{https://arxiv.org/abs/1406.3058}{arXiv:1406.3058}.
+
+\bibitem{agarwal}
+Pankaj K. Agarwal, Boris Aronov, Esther Ezra, and Joshua Zahl.
+\emph{An efficient algorithm for generalized polynomial
+partitioning and its applications}.
+arXiv preprint, 2018.
+\href{https://arxiv.org/abs/1812.10269}{arXiv:1812.10269}.
+
+\bibitem{guthkatz}
+L. Guth and N. H. Katz.
+\emph{On the Erd\H{o}s distinct distance problem in the plane}.
+arXiv preprint, 2010.
+\href{https://arxiv.org/abs/1011.4105}{arXiv:1011.4105}.
+
+\bibitem{milnor}
+John Milnor.
+\emph{On the Betti numbers of real varieties}.
+Proc. Amer. Math. Soc., 1964.
+
+\bibitem{collins}
+G. E. Collins.
+\emph{Quantifier elimination for real closed fields by
+cylindrical algebraic decomposition}.
+1975.
+
+\bibitem{vc}
+V. N. Vapnik and A. Ya. Chervonenkis.
+\emph{On the uniform convergence of relative frequencies of
+events to their probabilities}.
+Theory Probab. Appl., 1971.
+
+\end{thebibliography}
+
+\end{document}
