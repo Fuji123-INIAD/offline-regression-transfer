@@ -49,6 +49,12 @@ The principal-angle analysis also measures how two extensions interact. Its scal
 
 [DOI 10.83249/srtn-5s76](https://doi.org/10.83249/srtn-5s76) · [GitHub](https://github.com/Fuji123-INIAD/interval-regression-angles) · [Verification script](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/verify.py)
 
+### [Common Precomputation for Exact Noisy Piecewise Polynomial Segmentation](https://www.alphaxiv.org/abs/2612.common-segmentation-graphs)
+
+Here, exact geometric searches support a relative approximation to the optimal cost. The shared graph instead keeps every interval needed by exact optima across a family of problems. Its expected size and construction bounds depend on the signal and noise.
+
+[DOI 10.83249/g2vq-0f76](https://doi.org/10.83249/g2vq-0f76) · [GitHub](https://github.com/Fuji123-INIAD/common-segmentation-graphs) · [Verification script](https://github.com/Fuji123-INIAD/common-segmentation-graphs/blob/main/verify.py)
+
 ### Companion manuscript
 
 [Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/related/exact/README.md) has no separate DOI. The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here.
