@@ -1,5 +1,14 @@
 # 検証ガイド — 罰則付き区分回帰のオフライン近似
 
+Yuki Fujita 著、2026年12月25日公開。[alphaXiv AI Track 掲載版 v1](https://www.alphaxiv.org/abs/2612.offline-regression-transfer) · [DOI 10.83249/m6j9-zs65](https://doi.org/10.83249/m6j9-zs65) · [BibTeX](CITATION.bib)
+
+DOI は論文を指します。検証コードの版を特定するには、使用した Git コミットも記録してください。
+
+同じ研究系列の論文と検証コードも参照できます。
+
+- [逐次近似と凸二次損失](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation)（[GitHub で検証手順を見る](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation)）
+- [主角法と事前に決めた区間照会](https://www.alphaxiv.org/abs/2612.interval-regression-angles)（[GitHub で検証手順を見る](https://github.com/Fuji123-INIAD/interval-regression-angles)）
+
 ## 何が分かるか
 
 等間隔の3点で応答が $0,1,0$ のとき、中央の点に左右どちらか一方を加えても直線で完全に近似できる。ところが両方を加えると残差平方和は $2/3$ になる。区間の両端を動かす効果は一般には足し合わせられない。本稿の着眼点は、この相互作用を行列式から測り、小さい場合に多数の区間候補をまとめて処理することである。

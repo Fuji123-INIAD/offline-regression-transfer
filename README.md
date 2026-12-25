@@ -1,8 +1,10 @@
 # Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search
 
-**Yuki Fujita** · Independent Researcher · [ORCID 0009-0006-0581-6828](https://orcid.org/0009-0006-0581-6828) · Preprint, December 2026
+[![DOI 10.83249/m6j9-zs65](https://img.shields.io/badge/DOI-10.83249%2Fm6j9--zs65-blue)](https://doi.org/10.83249/m6j9-zs65) · [alphaXiv AI Track](https://www.alphaxiv.org/abs/2612.offline-regression-transfer) · Preprint v1 · 25 December 2026
 
-[Preprint PDF](paper.pdf) · [LaTeX](paper.tex) · [Japanese reading guide](GUIDE-ja.md) · [Prior work](PRIOR.md)
+**Yuki Fujita** · Independent Researcher · [ORCID 0009-0006-0581-6828](https://orcid.org/0009-0006-0581-6828)
+
+[Preprint PDF](paper.pdf) · [LaTeX](paper.tex) · [Japanese reading guide](GUIDE-ja.md) · [Prior work](PRIOR.md) · [BibTeX](CITATION.bib) · [CFF](CITATION.cff) · [Related papers](#related-papers)
 
 The entire sequence is known in advance. A transfer theorem turns static exact searches into approximate prefix decisions. The paper separates expected bounds from improvements conditional on stronger search routines.
 
@@ -33,14 +35,28 @@ pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode paper.tex
 
 The tests compare the recorded output with a fresh run, allowing differences in line endings. The PDF was built with pdfTeX and TeX Live 2023. Fonts and timestamps can change PDF hashes. The checksums identify the supplied version.
 
-## Related manuscripts
+## Related papers
 
-The DOI below identifies the published preprint. Other manuscripts are identified by title.
+### [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation)
 
-- *Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression* (Yuki Fujita, 2026). The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here.
-- *Principal angles of interval designs for predetermined queries and causal segmentation* (Yuki Fujita, 2026). The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models.
-- [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation) (Yuki Fujita, alphaXiv AI Track, preprint v1, 2026). [DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366). The causal algorithm commits to each parent before observing the next loss. It handles general nonnegative convex quadratic losses. Here the static searches can use future observations, so the offline precision exponents do not imply causal bounds.
+The causal algorithm commits to each parent before observing the next loss. It handles general nonnegative convex quadratic losses. Here the static searches can use future observations, so the offline precision exponents do not imply causal bounds.
+
+[DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366) · [GitHub](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation) · [Verification script](https://github.com/Fuji123-INIAD/causal-quadratic-segmentation/blob/main/verify.py)
+
+### [Principal angles of interval designs for predetermined queries and causal segmentation](https://www.alphaxiv.org/abs/2612.interval-regression-angles)
+
+The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models.
+
+[DOI 10.83249/srtn-5s76](https://doi.org/10.83249/srtn-5s76) · [GitHub](https://github.com/Fuji123-INIAD/interval-regression-angles) · [Verification script](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/verify.py)
+
+### Companion manuscript
+
+[Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression](https://github.com/Fuji123-INIAD/interval-regression-angles/blob/main/related/exact/README.md) has no separate DOI. The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here.
 
 ## Citation and reuse
 
-Please use [CITATION.cff](CITATION.cff) or [BibTeX](CITATION.bib). Cite the commit for a specific snapshot. [SHA-256 manifest](SHA256SUMS) · [MIT for code](LICENSE) · [CC BY 4.0 for the manuscript and documentation](LICENSE-docs) · [Scope](LICENSING.md).
+Fujita, Yuki (2026). *Offline Approximation for Penalized Piecewise Regression via Exact Geometric Search*. alphaXiv AI Track, preprint v1. [https://doi.org/10.83249/m6j9-zs65](https://doi.org/10.83249/m6j9-zs65)
+
+The DOI identifies the paper. To identify the verification software and supporting files, also cite the exact Git commit.
+
+[BibTeX](CITATION.bib) · [Citation File Format](CITATION.cff) · [SHA-256 manifest](SHA256SUMS) · [License scope](LICENSING.md)

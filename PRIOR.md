@@ -33,6 +33,8 @@ Using the geometric search developed in the paper, the stated expected precision
 
 The results concern offline computation on an exact real RAM with fixed dimension and linear working space. They provide no practical speed comparison, numerical stability guarantee, or optimality result for the precision exponents. This account follows the comparisons and references supplied in the paper. Independent human verification of the proofs has not been established.
 
-## Related preprint by the author
+## Related preprints by the author
 
 [Causal Approximation for Convex Quadratic Interval Losses](https://doi.org/10.83249/dtme-3366) (alphaXiv AI Track, v1, 2026). The causal algorithm commits to each parent before observing the next loss. It handles general nonnegative convex quadratic losses. Here the static searches can use future observations, so the offline precision exponents do not imply causal bounds.
+
+[Principal angles of interval designs for predetermined queries and causal segmentation](https://doi.org/10.83249/srtn-5s76) (alphaXiv AI Track, v1, 2026). The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models.
