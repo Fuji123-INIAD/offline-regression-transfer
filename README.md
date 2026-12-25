@@ -16,7 +16,7 @@ We study penalized least-squares segmentation with all observations available in
 
 ## Reading the claims
 
-All observations are available before the computation. The paper distinguishes randomized bounds from bounds conditional on stronger exact search routines.
+For linear regression, the randomized search gives expected-time precision exponents $45/98$ with positive weights and $2/5$ with equal spacing and equal weights, up to the stated logarithms and arbitrarily small exponent losses. The stronger $4/9$ and $3/8$ require additional, unproved exact-search hypotheses. All four bounds use the full input in advance.
 
 check.py compares two five-point regressions and associated restrictions, checks exact fits and handles short singular windows. This is not a performance benchmark or an implementation of general geometric searching.
 
@@ -35,11 +35,11 @@ The tests compare the recorded output with a fresh run, allowing differences in 
 
 ## Related manuscripts
 
-Separately maintained manuscripts are cited by title. Their public availability may differ from that of this preprint.
+The DOI below identifies the published preprint. Other manuscripts are identified by title.
 
 - *Exact Subquadratic Algorithms for Penalized Univariate Piecewise Polynomial Regression* (Yuki Fujita, 2026). The companion on exact regression also uses geometric minimization of potential-shifted interval costs. Our task is a relative approximation. Our bounds use the specific search assumptions or algorithms stated here.
 - *Principal angles of interval designs for predetermined queries and causal segmentation* (Yuki Fujita, 2026). The principal-angle analysis also measures how two extensions interact. Its scalar-query and causal guarantees concern different access models.
-- *Causal Approximation for Convex Quadratic Interval Losses* (Yuki Fujita, 2026). The causal algorithm must commit to each parent upon arrival. Our input is available in advance and our bounds do not provide this guarantee.
+- [Causal Approximation for Convex Quadratic Interval Losses](https://www.alphaxiv.org/abs/2612.causal-quadratic-segmentation) (Yuki Fujita, alphaXiv AI Track, preprint v1, 2026). [DOI 10.83249/dtme-3366](https://doi.org/10.83249/dtme-3366). The causal algorithm commits to each parent before observing the next loss. It handles general nonnegative convex quadratic losses. Here the static searches can use future observations, so the offline precision exponents do not imply causal bounds.
 
 ## Citation and reuse
 
